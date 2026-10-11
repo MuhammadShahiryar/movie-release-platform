@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "work_watch_offers_observation_unique" ON "work_watch_offers" USING btree ("source_record_id","country_code","watch_provider_id","offer_type");

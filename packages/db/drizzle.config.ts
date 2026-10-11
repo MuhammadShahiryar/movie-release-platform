@@ -5,6 +5,10 @@ export default defineConfig({
   out: "./drizzle",
   dialect: "postgresql",
   dbCredentials: {
-    url: process.env.DATABASE_URL!,
+    url:
+      process.env.DATABASE_URL ??
+      "postgresql://app:app_password@localhost:5432/movie_platform",
   },
+  strict: true,
+  verbose: true,
 });
