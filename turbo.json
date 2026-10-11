@@ -10,7 +10,18 @@
       "persistent": true
     },
     "lint": {},
-    "typecheck": {},
-    "test": {}
+    "transit": {
+      "dependsOn": ["^transit"]
+    },
+    "typecheck": {
+      "dependsOn": ["transit"]
+    },
+    "test": {
+      "dependsOn": ["^build"]
+    },
+    "test:e2e": {
+      "dependsOn": ["build"],
+      "cache": false
+    }
   }
 }

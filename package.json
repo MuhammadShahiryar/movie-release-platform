@@ -1,26 +1,35 @@
 {
   "name": "movie-release-platform",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "International movie and television release discovery platform",
+  "private": true,
   "scripts": {
-    "dev": "turbo dev",
-    "build": "turbo build",
-    "lint": "turbo lint",
-    "typecheck": "turbo typecheck",
-    "test": "turbo test",
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:e2e": "turbo run test:e2e",
     "format": "prettier --write .",
-    "db:generate": "pnpm --filter @app/db db:generate",
-    "db:migrate": "pnpm --filter @app/db db:migrate",
-    "db:studio": "pnpm --filter @app/db db:studio"
+    "format:check": "prettier --check .",
+    "tmdb:spike": "node --env-file=.env scripts/tmdb-spike.mjs",
+    "db:generate": "pnpm --filter @movie-platform/db db:generate",
+    "db:migrate": "pnpm --filter @movie-platform/db db:migrate",
+    "db:seed": "pnpm --filter @movie-platform/db db:seed",
+    "db:studio": "pnpm --filter @movie-platform/db db:studio",
+    "worker:ingest:tmdb": "pnpm --filter @movie-platform/worker ingest:tmdb",
+    "worker:sample:tmdb": "pnpm --filter @movie-platform/worker ingest:sample"
   },
   "devDependencies": {
-    "prettier": "latest",
-    "turbo": "latest",
-    "typescript": "^5.9.3"
+    "prettier": "3.9.9",
+    "turbo": "2.11.7",
+    "typescript": "5.9.3"
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
-  "packageManager": "pnpm@10.22.0"
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=24.0.0 <25"
+  },
+  "packageManager": "pnpm@12.10.0"
 }
