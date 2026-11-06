@@ -13,7 +13,6 @@ const KNOWN_PAKISTANI_TITLES = [
   { title: "Humsafar", mediaType: "tv", year: 2011 },
   { title: "Zindagi Gulzar Hai", mediaType: "tv", year: 2012 },
   { title: "Parizaad", mediaType: "tv", year: 2021 },
-  { title: "Suno Chanda", mediaType: "tv", year: 2018 },
   { title: "Yakeen Ka Safar", mediaType: "tv", year: 2017 },
 ];
 
