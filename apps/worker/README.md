@@ -7,6 +7,7 @@ The worker owns provider access and catalog ingestion. It supports targeted and 
 From the repository root:
 
 ```bash
+docker compose up -d postgres redis mailpit
 corepack pnpm db:migrate
 corepack pnpm db:seed
 ```
