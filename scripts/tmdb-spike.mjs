@@ -24,7 +24,13 @@ function parseArguments(argv) {
   };
   const sampleSizeIndex = argv.indexOf("--sample-size");
 
-
+  if (sampleSizeIndex >= 0) {
+    const value = Number(argv[sampleSizeIndex + 1]);
+    if (!Number.isInteger(value) || value < 1 || value > 100) {
+      throw new Error("--sample-size must be an integer between 1 and 100");
+    }
+    options.sampleSize = value;
+  }
 
   return options;
 }
