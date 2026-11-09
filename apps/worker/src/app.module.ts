@@ -14,6 +14,5 @@ import { IngestionModule } from './ingestion/ingestion.module';
     }),
     IngestionModule,
   ],
-  providers: [AppService],
 })
 export class AppModule {}
