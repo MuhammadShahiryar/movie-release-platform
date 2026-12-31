@@ -14,7 +14,7 @@ It does not host or stream media. Metadata comes from TMDb, and streaming availa
 - Browse and search by cinema, language, genre and year, with vote-weighted rating order.
 - Following titles, with an email when a date is announced, moves, disappears or arrives.
 
-Not built yet: Telegram alerts and deployment. Accounts, admin roles, approval workflows and a full historical import are deliberately out of scope for now.
+Not built yet: Telegram alerts. Accounts, admin roles, approval workflows and a full historical import are deliberately out of scope for now.
 
 ## Quick start
 
@@ -48,7 +48,7 @@ Before sending, both commands look for news about followed titles that are still
 
 A date found this way is only a suggestion until you accept it on the Following page, where you can also add a date yourself. TMDb's own date always replaces it. Dates are found with fixed rules (`apps/worker/src/news/date-finder.ts`), so unusual wording can be missed. Coverage is best for English-language titles.
 
-Following is for one person and has no sign-in, so the API disables it when `NODE_ENV=production`.
+Following belongs to one person. Locally it is open; on a public site it needs `OWNER_PASSWORD` and `OWNER_API_TOKEN`, and stays locked without them. See [`DEPLOYMENT.md`](./DEPLOYMENT.md) for putting the site online.
 
 ## Verification
 

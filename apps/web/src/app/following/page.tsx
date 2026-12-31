@@ -6,9 +6,11 @@ import { Suspense } from "react";
 import { ActionButton } from "@/components/action-button";
 import { DateForm } from "@/components/date-form";
 import { FollowButton } from "@/components/follow-button";
+import { SignInForm } from "@/components/sign-in-form";
 import { type FollowedTitle, getFollows, imageUrl } from "@/lib/api";
 import { displayDate, displayPeriod } from "@/lib/dates";
-import { answerSuggestion, removeDate } from "./actions";
+import { isOwner, signInIsRequired } from "@/lib/owner";
+import { answerSuggestion, removeDate, signOut } from "./actions";
 
 export const metadata: Metadata = { title: "Following" };
 
@@ -139,25 +141,32 @@ function FollowedItem({ item }: { item: FollowedTitle }) {
 }
 
 async function FollowedTitles() {
+  if (!(await isOwner())) return <SignInForm />;
   const follows = await getFollows();
   if (!follows) notFound();
-  if (!follows.data.length) {
-    return (
-      <div className="empty-panel">
-        <span>You are not following anything yet.</span>
-        <p>
-          Open a title and choose Follow.{" "}
-          <Link href="/upcoming">Browse upcoming</Link>
-        </p>
-      </div>
-    );
-  }
   return (
-    <ul className="follow-list">
-      {follows.data.map((item) => (
-        <FollowedItem key={item.slug} item={item} />
-      ))}
-    </ul>
+    <>
+      {follows.data.length ? (
+        <ul className="follow-list">
+          {follows.data.map((item) => (
+            <FollowedItem key={item.slug} item={item} />
+          ))}
+        </ul>
+      ) : (
+        <div className="empty-panel">
+          <span>You are not following anything yet.</span>
+          <p>
+            Open a title and choose Follow.{" "}
+            <Link href="/upcoming">Browse upcoming</Link>
+          </p>
+        </div>
+      )}
+      {signInIsRequired() ? (
+        <ActionButton action={signOut} className="plain-link">
+          Sign out
+        </ActionButton>
+      ) : null}
+    </>
   );
 }
 

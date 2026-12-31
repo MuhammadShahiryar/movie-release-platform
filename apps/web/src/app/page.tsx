@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { io } from "next/cache";
 import { Suspense } from "react";
 import { ArrowRight, CalendarDays, Heart, Sparkles } from "lucide-react";
 import { CatalogGrid } from "@/components/catalog-grid";
@@ -51,6 +52,7 @@ function SectionHeading({
 async function PersonalHome() {
   const taste = await getTaste();
   const filters = tasteParameters(taste);
+  await io(); // The dates below must be read at request time.
   const [upcoming, recent, news, popular] = await Promise.all([
     getReleases({ ...filters, limit: "12" }),
     getReleases({

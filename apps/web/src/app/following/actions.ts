@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
 import {
   ApiRequestError,
   clearAnnouncedDate,
@@ -8,12 +9,34 @@ import {
   setAnnouncedDate,
   setFollowing,
 } from "@/lib/api";
+import { endOwnerSession, startOwnerSession } from "@/lib/owner";
 
 function checkedSlug(slug: unknown) {
   if (typeof slug !== "string" || !/^[a-z0-9-]{1,160}$/.test(slug)) {
     throw new Error("Invalid title");
   }
   return slug;
+}
+
+export async function signIn(
+  _previous: { message: string },
+  formData: FormData,
+) {
+  const password = formData.get("password");
+  if (
+    typeof password === "string" &&
+    password.length <= 200 &&
+    (await startOwnerSession(password))
+  ) {
+    redirect("/following");
+  }
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  return { message: "That password is not right." };
+}
+
+export async function signOut() {
+  await endOwnerSession();
+  redirect("/following");
 }
 
 export async function changeFollowing(slug: string, following: boolean) {

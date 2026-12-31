@@ -1079,7 +1079,6 @@ NODE_ENV=production \
 PORT=4100 \
 WEB_ORIGIN=http://localhost:3100 \
 API_ORIGIN=http://localhost:4100 \
-JWT_ACCESS_PRIVATE_KEY_OR_SECRET='local-production-smoke-secret-32chars' \
 corepack pnpm --filter @movie-platform/api start:prod
 ```
 

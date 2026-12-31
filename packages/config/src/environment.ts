@@ -14,30 +14,13 @@ const commonSchema = z.object({
   TMDB_BEARER_TOKEN: z.string().min(1).optional(),
 });
 
-const apiEnvironmentSchema = commonSchema
-  .extend({
-    PORT: z.coerce.number().int().positive().max(65_535).default(4000),
-    WEB_ORIGIN: z.url().default("http://localhost:3000"),
-    API_ORIGIN: z.url().default("http://localhost:4000"),
-    JWT_ACCESS_PRIVATE_KEY_OR_SECRET: z.string().min(32).optional(),
-    JWT_ACCESS_PUBLIC_KEY: z.string().optional(),
-    JWT_ISSUER: z.string().min(1).default("movie-release-platform"),
-    JWT_AUDIENCE: z.string().min(1).default("movie-release-platform-web"),
-    ACCESS_TOKEN_TTL: z.string().min(1).default("15m"),
-    REFRESH_TOKEN_TTL: z.string().min(1).default("30d"),
-  })
-  .superRefine((environment, context) => {
-    if (
-      environment.NODE_ENV === "production" &&
-      !environment.JWT_ACCESS_PRIVATE_KEY_OR_SECRET
-    ) {
-      context.addIssue({
-        code: "custom",
-        path: ["JWT_ACCESS_PRIVATE_KEY_OR_SECRET"],
-        message: "is required in production",
-      });
-    }
-  });
+const apiEnvironmentSchema = commonSchema.extend({
+  PORT: z.coerce.number().int().positive().max(65_535).default(4000),
+  WEB_ORIGIN: z.url().default("http://localhost:3000"),
+  API_ORIGIN: z.url().default("http://localhost:4000"),
+  // Shared with the website, which alone may read or change follows.
+  OWNER_API_TOKEN: z.string().min(32).optional(),
+});
 
 const workerEnvironmentSchema = commonSchema
   .extend({

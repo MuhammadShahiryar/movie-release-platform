@@ -1,39 +1,19 @@
 import {
   Body,
-  type CanActivate,
   Controller,
   Delete,
   Get,
   Header,
-  Injectable,
-  NotFoundException,
   Param,
   ParseUUIDPipe,
   Put,
   UseGuards,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import type { ApiEnvironment } from '@movie-platform/config';
 import { FollowsService } from './follows.service';
-
-/**
- * Follows belong to one person and have no sign-in yet, so a public deployment
- * must not expose them until the owner can be recognised.
- */
-@Injectable()
-export class LocalOnlyGuard implements CanActivate {
-  constructor(private readonly config: ConfigService<ApiEnvironment, true>) {}
-
-  canActivate() {
-    if (this.config.get('NODE_ENV', { infer: true }) === 'production') {
-      throw new NotFoundException();
-    }
-    return true;
-  }
-}
+import { OwnerGuard } from './owner-access';
 
 @Controller('follows')
-@UseGuards(LocalOnlyGuard)
+@UseGuards(OwnerGuard)
 export class FollowsController {
   constructor(private readonly follows: FollowsService) {}
 

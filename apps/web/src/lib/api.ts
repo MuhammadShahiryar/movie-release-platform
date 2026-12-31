@@ -1,6 +1,8 @@
 import "server-only";
 
+import { redirect } from "next/navigation";
 import type { AnnouncedPeriod } from "./dates";
+import { isOwner } from "./owner";
 
 export interface CatalogItem {
   id: string;
@@ -208,6 +210,9 @@ async function request<T>(
       cache: "no-store",
       headers: {
         accept: "application/json",
+        ...(process.env.OWNER_API_TOKEN
+          ? { authorization: `Bearer ${process.env.OWNER_API_TOKEN}` }
+          : {}),
         ...(body ? { "content-type": "application/json" } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
@@ -287,12 +292,19 @@ export interface FollowedTitle {
 
 /** Null when this deployment does not offer following. */
 async function followRequest<T>(path: string): Promise<T | null> {
+  if (!(await isOwner())) return null;
   try {
     return await request<T>(path);
   } catch (error) {
     if (error instanceof ApiRequestError && error.status === 404) return null;
     throw error;
   }
+}
+
+/** Every change to follows goes through here, so none can skip the check. */
+async function changeFollows(path: string, method: string, body?: unknown) {
+  if (!(await isOwner())) redirect("/following");
+  await request(path, method, body);
 }
 
 export function getFollows() {
@@ -306,14 +318,14 @@ export function getFollowState(slug: string) {
 }
 
 export function setFollowing(slug: string, following: boolean) {
-  return request(
+  return changeFollows(
     `/follows/${encodeURIComponent(slug)}`,
     following ? "PUT" : "DELETE",
   );
 }
 
 export function reviewSuggestion(slug: string, id: string, accept: boolean) {
-  return request(
+  return changeFollows(
     `/follows/${encodeURIComponent(slug)}/suggestions/${encodeURIComponent(id)}`,
     accept ? "PUT" : "DELETE",
   );
@@ -323,11 +335,15 @@ export function setAnnouncedDate(
   slug: string,
   value: Record<"year" | "month" | "day" | "seasonNumber", number | undefined>,
 ) {
-  return request(`/follows/${encodeURIComponent(slug)}/date`, "PUT", value);
+  return changeFollows(
+    `/follows/${encodeURIComponent(slug)}/date`,
+    "PUT",
+    value,
+  );
 }
 
 export function clearAnnouncedDate(slug: string) {
-  return request(`/follows/${encodeURIComponent(slug)}/date`, "DELETE");
+  return changeFollows(`/follows/${encodeURIComponent(slug)}/date`, "DELETE");
 }
 
 export function getFacets() {
