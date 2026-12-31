@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { CalendarDays, Film, Tv } from "lucide-react";
 import { imageUrl, type ReleaseItem } from "@/lib/api";
-import { displayDate } from "@/lib/dates";
+import { displayPeriod } from "@/lib/dates";
 
 export function ReleaseGrid({ items }: { items: ReleaseItem[] }) {
   return (
@@ -39,7 +39,12 @@ export function ReleaseGrid({ items }: { items: ReleaseItem[] }) {
               <div className="card-meta">
                 <span className="release-date">
                   <CalendarDays size={14} />{" "}
-                  {displayDate(item.date, "Date not announced")}
+                  {item.date
+                    ? displayPeriod({
+                        date: item.date,
+                        precision: item.precision,
+                      })
+                    : "Date not announced"}
                 </span>
               </div>
               <p className="genre-line">

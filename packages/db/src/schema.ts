@@ -14,6 +14,7 @@ import {
   smallint,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
@@ -753,7 +754,58 @@ export const follows = pgTable("follows", {
   createdAt: timestamp("created_at", { withTimezone: true })
     .defaultNow()
     .notNull(),
+  newsCheckedAt: timestamp("news_checked_at", { withTimezone: true }),
 });
+
+/**
+ * Dates announced in public but missing from the catalog provider. They count
+ * only once approved, and the provider's own date always takes precedence.
+ */
+export const announcedDates = pgTable(
+  "announced_dates",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workId: uuid("work_id")
+      .notNull()
+      .references(() => works.id, { onDelete: "cascade" }),
+    seasonNumber: integer("season_number"),
+    date: date("date", { mode: "string" }).notNull(),
+    precision: datePrecisionEnum("precision").notNull(),
+    origin: text("origin").notNull(),
+    url: text("url"),
+    quote: text("quote"),
+    status: reviewStatusEnum("status").default("PENDING").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+  },
+  (table) => [
+    unique("announced_dates_subject_unique")
+      .on(table.workId, table.seasonNumber, table.date, table.precision)
+      .nullsNotDistinct(),
+    index("announced_dates_status_idx").on(table.status, table.workId),
+  ],
+);
+
+/** Headlines about the next season or release of a followed title. */
+export const titleNews = pgTable(
+  "title_news",
+  {
+    workId: uuid("work_id")
+      .notNull()
+      .references(() => works.id, { onDelete: "cascade" }),
+    url: text("url").notNull(),
+    source: text("source").notNull(),
+    headline: text("headline").notNull(),
+    publishedAt: timestamp("published_at", { withTimezone: true }).notNull(),
+    foundAt: timestamp("found_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.workId, table.url] }),
+    index("title_news_published_idx").on(table.publishedAt),
+  ],
+);
 
 /** What has already been delivered, so an alert is never repeated. */
 export const sentAlerts = pgTable(

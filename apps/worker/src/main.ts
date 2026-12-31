@@ -1,3 +1,4 @@
+import type { INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import type { WorkerEnvironment } from '@movie-platform/config';
@@ -5,7 +6,23 @@ import { AlertService } from './alerts/alert.service';
 import { AppModule } from './app.module';
 import { CatalogRefreshService } from './ingestion/catalog-refresh.service';
 import { TmdbIngestionService } from './ingestion/tmdb-ingestion.service';
+import { NewsService } from './news/news.service';
 import { TmdbSampleService } from './ingestion/tmdb-sample.service';
+
+async function checkNewsAndSendAlerts(app: INestApplicationContext) {
+  try {
+    await app.get(NewsService).check();
+  } catch (error) {
+    console.error('News could not be checked and will be retried', error);
+    process.exitCode = 1;
+  }
+  try {
+    await app.get(AlertService).sendPending();
+  } catch (error) {
+    console.error('Alerts could not be sent and will be retried', error);
+    process.exitCode = 1;
+  }
+}
 
 async function bootstrap() {
   const app = await NestFactory.createApplicationContext(AppModule);
@@ -33,23 +50,13 @@ async function bootstrap() {
       .refresh(config.get('TMDB_CONCURRENCY', { infer: true }));
     console.log(JSON.stringify(result, null, 2));
     if (result.failed > 0) process.exitCode = 1;
-    try {
-      await app.get(AlertService).sendPending();
-    } catch (error) {
-      console.error('Alerts could not be sent and will be retried', error);
-      process.exitCode = 1;
-    }
+    await checkNewsAndSendAlerts(app);
     await app.close();
     return;
   }
 
   if (workerMode === 'alerts') {
-    try {
-      await app.get(AlertService).sendPending();
-    } catch (error) {
-      console.error('Alerts could not be sent and will be retried', error);
-      process.exitCode = 1;
-    }
+    await checkNewsAndSendAlerts(app);
     await app.close();
     return;
   }

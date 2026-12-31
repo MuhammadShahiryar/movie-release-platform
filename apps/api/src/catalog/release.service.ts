@@ -17,6 +17,7 @@ import {
 import { CATALOG_COUNTRIES } from '@movie-platform/shared';
 import { DatabaseService } from '../database/database.service';
 import {
+  announcedDateIsNeeded,
   parseTasteFilters,
   type RawCatalogQuery,
   singleQueryValue,
@@ -35,6 +36,7 @@ export interface ReleaseRow extends Record<string, unknown> {
   popularity: string | null;
   seasonNumber: number | null;
   date: string | null;
+  precision: 'DAY' | 'MONTH' | 'YEAR';
   genres: string[];
   countries: string[];
 }
@@ -93,6 +95,15 @@ export function parseReleaseQuery(query: RawCatalogQuery, now = new Date()) {
   };
 }
 
+function hasAnnouncedDate(seasonNumber: SQL) {
+  return sql`exists (
+    select 1 from announced_dates ad
+    where ad.work_id = works.id and ad.status = 'APPROVED'
+      and ad.season_number is not distinct from ${seasonNumber}
+      and ${announcedDateIsNeeded}
+  )`;
+}
+
 const workSummary = sql`
   works.slug, works.type, works.canonical_title as title,
   works.poster_path as "posterPath",
@@ -116,27 +127,49 @@ export class ReleaseService {
     if (query.type !== 'tv') {
       branches.push(sql`
         select ${workSummary}, null::int as "seasonNumber",
-          works.first_known_date::text as date
+          works.first_known_date::text as date, 'DAY' as precision
         from works
         where ${where} and works.type = 'MOVIE' and ${
           query.status === 'dated'
             ? sql`works.first_known_date between ${query.from} and ${query.to}`
             : sql`works.first_known_date is null
-                and works.production_status in ('Planned', 'In Production', 'Post Production')`
+                and works.production_status in ('Planned', 'In Production', 'Post Production')
+                and not ${hasAnnouncedDate(sql`null::int`)}`
         }`);
     }
     if (query.type !== 'movie') {
       branches.push(sql`
         select ${workSummary}, s.season_number as "seasonNumber",
-          s.air_date::text as date
+          s.air_date::text as date, 'DAY' as precision
         from works join seasons s on s.work_id = works.id
         where ${where} and works.type = 'SERIES' and s.season_number > 0 and ${
           query.status === 'dated'
             ? sql`s.air_date between ${query.from} and ${query.to}`
             : sql`s.air_date is null
-                and works.production_status in ('Returning Series', 'Planned', 'In Production', 'Pilot')`
+                and works.production_status in ('Returning Series', 'Planned', 'In Production', 'Pilot')
+                and not ${hasAnnouncedDate(sql`s.season_number`)}`
         }`);
     }
+
+    // A bare year cannot be placed on a calendar, so it stays with the undated.
+    branches.push(sql`
+      select ${workSummary}, ad.season_number as "seasonNumber",
+        ad.date::text as date, ad.precision::text as precision
+      from works join announced_dates ad on ad.work_id = works.id
+      where ${where} and ad.status = 'APPROVED' and ${announcedDateIsNeeded}
+        and ${
+          query.type === 'all'
+            ? sql`true`
+            : sql`works.type = ${query.type === 'tv' ? 'SERIES' : 'MOVIE'}`
+        }
+        and ${
+          query.status === 'tba'
+            ? sql`ad.precision = 'YEAR'`
+            : sql`ad.precision <> 'YEAR' and ad.date <= ${query.to}::date
+                and (case ad.precision when 'MONTH'
+                  then (ad.date + interval '1 month' - interval '1 day')::date
+                  else ad.date end) >= ${query.from}::date`
+        }`);
 
     const orderBy =
       query.status === 'tba'

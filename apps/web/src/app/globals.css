@@ -1246,9 +1246,9 @@ a.offer-card:hover {
   list-style: none;
   border-top: 1px solid var(--line);
 }
-.follow-list li {
+.follow-list > li {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 16px;
   padding: 14px 0;
   border-bottom: 1px solid var(--line);
@@ -1271,11 +1271,83 @@ a.offer-card:hover {
   display: grid;
   gap: 3px;
 }
-.follow-copy a {
+.follow-copy > a {
   font-weight: 700;
 }
-.follow-copy span {
+.follow-copy > span {
   color: var(--muted);
+}
+
+.follow-copy a:hover {
+  text-decoration: underline;
+}
+.suggestion {
+  max-width: 640px;
+  margin-top: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.suggestion blockquote {
+  margin: 6px 0;
+  color: var(--muted);
+}
+.suggestion > a,
+.follow-news a {
+  color: var(--teal);
+}
+.suggestion-actions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 6px;
+}
+.plain-link {
+  border: 0;
+  padding: 6px 0;
+  cursor: pointer;
+}
+.follow-news {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  list-style: disc;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.date-form {
+  margin-top: 8px;
+}
+.date-form summary {
+  width: fit-content;
+  color: var(--teal);
+  cursor: pointer;
+}
+.date-form form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: 10px;
+}
+.date-form label {
+  display: grid;
+  gap: 4px;
+  font-size: 0.85rem;
+}
+.date-form input,
+.date-form select {
+  height: 42px;
+  width: 130px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+}
+.date-form p {
+  width: 100%;
+  margin: 0;
+  color: var(--coral-dark);
 }
 
 .taste-banner {
@@ -1511,6 +1583,12 @@ a.offer-card:hover {
 }
 
 @media (max-width: 560px) {
+  .follow-list > li {
+    flex-wrap: wrap;
+  }
+  .follow-copy {
+    flex-basis: calc(100% - 72px);
+  }
   .header-inner {
     height: 64px;
     gap: 10px;

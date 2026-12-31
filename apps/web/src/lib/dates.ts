@@ -1,3 +1,8 @@
+export interface AnnouncedPeriod {
+  date: string;
+  precision: "DAY" | "MONTH" | "YEAR";
+}
+
 export function displayDate(value: string | null, fallback: string) {
   if (!value) return fallback;
   return new Intl.DateTimeFormat("en", {
@@ -6,6 +11,11 @@ export function displayDate(value: string | null, fallback: string) {
     day: "numeric",
     timeZone: "UTC",
   }).format(new Date(`${value}T00:00:00Z`));
+}
+
+export function displayPeriod({ date, precision }: AnnouncedPeriod) {
+  if (precision === "YEAR") return date.slice(0, 4);
+  return precision === "MONTH" ? displayMonth(date) : displayDate(date, "");
 }
 
 export function displayMonth(value: string) {

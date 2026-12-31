@@ -12,7 +12,7 @@ import {
   imageUrl,
 } from "@/lib/api";
 import { FollowButton } from "@/components/follow-button";
-import { displayDate } from "@/lib/dates";
+import { displayDate, displayPeriod } from "@/lib/dates";
 
 const offerColumns = [
   { label: "Subscription", types: ["FLATRATE"] },
@@ -41,6 +41,14 @@ function offersByCountry(offers: CatalogDetail["offers"]) {
       ),
     }))
     .sort((left, right) => left.name.localeCompare(right.name));
+}
+
+function expectedText(
+  announced: CatalogDetail["announcedDates"],
+  seasonNumber: number | null,
+) {
+  const match = announced.find((item) => item.seasonNumber === seasonNumber);
+  return match ? `Expected ${displayPeriod(match)}` : "Date not announced";
 }
 
 async function getTitleOrNotFound(slug: string) {
@@ -98,7 +106,9 @@ async function TitleDetail({ slug }: { slug: string }) {
             <div className="detail-facts">
               <span>
                 <CalendarDays size={16} />{" "}
-                {displayDate(title.firstKnownDate, "Date not announced")}
+                {title.firstKnownDate
+                  ? displayDate(title.firstKnownDate, "")
+                  : expectedText(title.announcedDates, null)}
               </span>
               {title.runtimeMinutes ? (
                 <span>
@@ -189,7 +199,9 @@ async function TitleDetail({ slug }: { slug: string }) {
                     {season.episodeCount
                       ? `${season.episodeCount} episodes · `
                       : ""}
-                    {displayDate(season.airDate, "Date not announced")}
+                    {season.airDate
+                      ? displayDate(season.airDate, "")
+                      : expectedText(title.announcedDates, season.seasonNumber)}
                   </p>
                   {season.overview ? <small>{season.overview}</small> : null}
                 </article>

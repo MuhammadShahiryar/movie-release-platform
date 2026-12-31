@@ -5,9 +5,12 @@ import { sentAlerts, sql } from '@movie-platform/db';
 import { createTransport } from 'nodemailer';
 import { DatabaseService } from '../database/database.service';
 import {
+  addNews,
   buildDigest,
   type PendingChange,
+  type PendingNews,
   type PendingRelease,
+  type PendingSuggestion,
   renderEmail,
 } from './alert-digest';
 
@@ -24,11 +27,17 @@ export class AlertService {
 
   async sendPending(now = new Date()) {
     const today = now.toISOString().slice(0, 10);
-    const [changes, releases] = await Promise.all([
+    const [changes, releases, suggestions, news] = await Promise.all([
       this.pendingChanges(),
       this.pendingReleases(today),
+      this.pendingSuggestions(),
+      this.pendingNews(),
     ]);
-    const digest = buildDigest(changes, releases, today);
+    const digest = addNews(
+      buildDigest(changes, releases, today),
+      suggestions,
+      news,
+    );
 
     if (digest.lines.length) {
       await this.sendEmail(
@@ -95,6 +104,19 @@ export class AlertService {
         from follows f join works w on w.id = f.work_id
         join seasons s on s.work_id = w.id and s.season_number > 0
         where w.type = 'SERIES'
+        union all
+        select w.slug, w.canonical_title, ad.season_number, ad.date::text,
+          f.created_at
+        from follows f join works w on w.id = f.work_id
+        join announced_dates ad on ad.work_id = w.id
+          and ad.status = 'APPROVED' and ad.precision = 'DAY'
+        where case when ad.season_number is null
+          then w.first_known_date is null
+          else not exists (
+            select 1 from seasons s
+            where s.work_id = w.id and s.season_number = ad.season_number
+              and s.air_date is not null
+          ) end
       ) items
       where items.date::date between ${today}::date - 2 and ${today}::date
         and items.date::date > (items.created_at at time zone 'UTC')::date
@@ -105,6 +127,42 @@ export class AlertService {
             coalesce(items."seasonNumber"::text, 'movie') || ':' || items.date
         )
       order by items.date, items.title`);
+    return result.rows;
+  }
+
+  private async pendingSuggestions() {
+    const result = await this.database.db.execute<
+      PendingSuggestion & Record<string, unknown>
+    >(sql`
+      select ad.id, w.slug, w.canonical_title as title,
+        ad.season_number as "seasonNumber", ad.date::text as date,
+        ad.precision, ad.origin
+      from announced_dates ad
+      join follows f on f.work_id = ad.work_id
+      join works w on w.id = ad.work_id
+      where ad.status = 'PENDING' and not exists (
+        select 1 from sent_alerts sa
+        where sa.channel = ${CHANNEL} and sa.alert_key = 'suggestion:' || ad.id
+      )
+      order by w.canonical_title, ad.date`);
+    return result.rows;
+  }
+
+  /** Older articles are shown on the site but are not worth an email. */
+  private async pendingNews() {
+    const result = await this.database.db.execute<
+      PendingNews & Record<string, unknown>
+    >(sql`
+      select w.slug, w.canonical_title as title, n.url, n.source, n.headline
+      from title_news n
+      join follows f on f.work_id = n.work_id and n.published_at >= f.created_at
+      join works w on w.id = n.work_id
+      where not exists (
+        select 1 from sent_alerts sa
+        where sa.channel = ${CHANNEL}
+          and sa.alert_key = 'news:' || w.slug || ':' || n.url
+      )
+      order by n.published_at`);
     return result.rows;
   }
 

@@ -116,3 +116,21 @@ export function tasteConditions(filters: TasteFilters): SQL[] {
   }
   return conditions;
 }
+
+/**
+ * Whether announced date "ad" still adds something: its period has not passed
+ * and the provider has no date of its own for that season or movie.
+ */
+export const announcedDateIsNeeded = sql`(
+  case ad.precision
+    when 'YEAR' then ad.date + interval '1 year' - interval '1 day'
+    when 'MONTH' then ad.date + interval '1 month' - interval '1 day'
+    else ad.date
+  end >= current_date
+  and not exists (
+    select 1 from seasons known
+    where known.work_id = ad.work_id
+      and known.season_number = ad.season_number and known.air_date is not null
+  )
+  and (ad.season_number is not null or works.first_known_date is null)
+)`;

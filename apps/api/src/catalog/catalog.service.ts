@@ -30,6 +30,7 @@ import {
 } from '@movie-platform/db';
 import { DatabaseService } from '../database/database.service';
 import {
+  announcedDateIsNeeded,
   parseTasteFilters,
   type RawCatalogQuery,
   singleQueryValue,
@@ -356,6 +357,7 @@ export class CatalogService {
       ratings,
       [releaseCount],
       [offerCount],
+      announced,
     ] = await Promise.all([
       this.database.db
         .select({ slug: genres.slug, name: genres.name })
@@ -461,6 +463,13 @@ export class CatalogService {
             isNull(workWatchOffers.expiresAt),
           ),
         ),
+      this.database.db.execute(sql`
+        select ad.season_number as "seasonNumber", ad.date::text as date,
+          ad.precision
+        from announced_dates ad join works on works.id = ad.work_id
+        where works.id = ${work.id} and ad.status = 'APPROVED'
+          and ${announcedDateIsNeeded}
+        order by ad.date`),
     ]);
 
     return {
@@ -482,6 +491,7 @@ export class CatalogService {
         popularity: numberOrNull(work.popularity),
         createdAt: work.createdAt,
         updatedAt: work.updatedAt,
+        announcedDates: announced.rows,
         genres: genreRows,
         countries: countryRows.map((country) => ({
           ...country,

@@ -1,4 +1,5 @@
 import {
+  addNews,
   buildDigest,
   type PendingChange,
   type PendingRelease,
@@ -131,5 +132,42 @@ describe('alert digest', () => {
     expect(email.html).not.toContain('<b>Tom');
     expect(email.subject).toBe('<b>Tom</b> Bcc: a: is out');
     expect(email.text).toContain('http://localhost:3000/title/x');
+  });
+
+  it('adds suggested dates and headlines with their own links', () => {
+    const digest = addNews(
+      { lines: [], keys: [] },
+      [
+        {
+          id: 's1',
+          slug: 'jackal',
+          title: 'Jackal',
+          seasonNumber: 2,
+          date: '2027-03-01',
+          precision: 'MONTH',
+          origin: 'WIKIPEDIA',
+        },
+      ],
+      [
+        {
+          slug: 'jackal',
+          title: 'Jackal',
+          url: 'https://deadline.com/x',
+          source: 'DEADLINE',
+          headline: 'Season 2 Teaser',
+        },
+      ],
+    );
+    expect(digest.lines.map((line) => line.text)).toEqual([
+      'Season 2 may arrive in March 2027, says Wikipedia. Confirm it under Following.',
+      'Deadline: Season 2 Teaser',
+    ]);
+    expect(digest.keys.map(({ key }) => key)).toEqual([
+      'suggestion:s1',
+      'news:jackal:https://deadline.com/x',
+    ]);
+    expect(renderEmail(digest.lines, 'http://localhost:3000').text).toContain(
+      'https://deadline.com/x',
+    );
   });
 });

@@ -1,5 +1,7 @@
 import "server-only";
 
+import type { AnnouncedPeriod } from "./dates";
+
 export interface CatalogItem {
   id: string;
   slug: string;
@@ -40,12 +42,17 @@ export interface CatalogResponse {
   };
 }
 
+export interface AnnouncedDate extends AnnouncedPeriod {
+  seasonNumber: number | null;
+}
+
 export interface CatalogDetail extends Omit<
   CatalogItem,
   "countries" | "rating"
 > {
   createdAt: string;
   updatedAt: string;
+  announcedDates: AnnouncedDate[];
   releases: Array<{
     id: string;
     countryCode: string | null;
@@ -100,11 +107,12 @@ export interface ReleaseItem {
   languageCode: string | null;
   seasonNumber: number | null;
   date: string | null;
+  precision: AnnouncedPeriod["precision"];
   genres: string[];
   countries: string[];
 }
 
-export interface DateNewsItem extends Omit<ReleaseItem, "date"> {
+export interface DateNewsItem extends Omit<ReleaseItem, "date" | "precision"> {
   kind: "ADDED" | "DATE_SET" | "DATE_CHANGED" | "DATE_REMOVED";
   previousDate: string | null;
   newDate: string | null;
@@ -159,6 +167,8 @@ export class ApiRequestError extends Error {
     readonly status: number,
     readonly path: string,
     readonly requestUrl?: string,
+    /** The API's own explanation, for errors the visitor can fix. */
+    readonly detail?: string,
   ) {
     super(
       `Catalog API returned ${status} for ${requestUrl ? new URL(requestUrl).pathname : path}`,
@@ -186,13 +196,21 @@ function apiBaseUrl() {
   return url.toString().replace(/\/$/, "");
 }
 
-async function request<T>(path: string, method = "GET"): Promise<T> {
+async function request<T>(
+  path: string,
+  method = "GET",
+  body?: unknown,
+): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`${apiBaseUrl()}${path}`, {
       method,
       cache: "no-store",
-      headers: { accept: "application/json" },
+      headers: {
+        accept: "application/json",
+        ...(body ? { "content-type": "application/json" } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(10_000),
     });
   } catch (error) {
@@ -201,7 +219,15 @@ async function request<T>(path: string, method = "GET"): Promise<T> {
     });
   }
   if (!response.ok) {
-    throw new ApiRequestError(response.status, path, response.url);
+    const problem = (await response.json().catch(() => null)) as {
+      message?: unknown;
+    } | null;
+    throw new ApiRequestError(
+      response.status,
+      path,
+      response.url,
+      typeof problem?.message === "string" ? problem.message : undefined,
+    );
   }
   return response.json() as Promise<T>;
 }
@@ -241,6 +267,22 @@ export interface FollowedTitle {
   nextSeasonNumber: number | null;
   nextDate: string | null;
   undatedSeasonNumber: number | null;
+  latestSeasonNumber: number | null;
+  announced: AnnouncedDate | null;
+  suggestions: Array<
+    AnnouncedDate & {
+      id: string;
+      origin: string;
+      url: string | null;
+      quote: string | null;
+    }
+  >;
+  news: Array<{
+    url: string;
+    source: string;
+    headline: string;
+    publishedAt: string;
+  }>;
 }
 
 /** Null when this deployment does not offer following. */
@@ -268,6 +310,24 @@ export function setFollowing(slug: string, following: boolean) {
     `/follows/${encodeURIComponent(slug)}`,
     following ? "PUT" : "DELETE",
   );
+}
+
+export function reviewSuggestion(slug: string, id: string, accept: boolean) {
+  return request(
+    `/follows/${encodeURIComponent(slug)}/suggestions/${encodeURIComponent(id)}`,
+    accept ? "PUT" : "DELETE",
+  );
+}
+
+export function setAnnouncedDate(
+  slug: string,
+  value: Record<"year" | "month" | "day" | "seasonNumber", number | undefined>,
+) {
+  return request(`/follows/${encodeURIComponent(slug)}/date`, "PUT", value);
+}
+
+export function clearAnnouncedDate(slug: string) {
+  return request(`/follows/${encodeURIComponent(slug)}/date`, "DELETE");
 }
 
 export function getFacets() {

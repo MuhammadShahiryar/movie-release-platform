@@ -21,6 +21,26 @@ export interface AlertLine {
   slug: string;
   title: string;
   text: string;
+  /** Where to read more, when that is not the title page. */
+  url?: string;
+}
+
+export interface PendingSuggestion {
+  id: string;
+  slug: string;
+  title: string;
+  seasonNumber: number | null;
+  date: string;
+  precision: 'DAY' | 'MONTH' | 'YEAR';
+  origin: string;
+}
+
+export interface PendingNews {
+  slug: string;
+  title: string;
+  url: string;
+  source: string;
+  headline: string;
 }
 
 export interface AlertDigest {
@@ -116,6 +136,59 @@ export function buildDigest(
   return { lines, keys };
 }
 
+const sourceNames: Record<string, string> = {
+  WIKIPEDIA: 'Wikipedia',
+  DEADLINE: 'Deadline',
+  VARIETY: 'Variety',
+};
+
+export function displayPeriod(
+  date: string,
+  precision: PendingSuggestion['precision'],
+) {
+  if (precision === 'DAY') return displayDate(date);
+  if (precision === 'YEAR') return date.slice(0, 4);
+  return new Intl.DateTimeFormat('en', {
+    year: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  }).format(new Date(`${date}T00:00:00Z`));
+}
+
+export function addNews(
+  digest: AlertDigest,
+  suggestions: PendingSuggestion[],
+  news: PendingNews[],
+): AlertDigest {
+  return {
+    lines: [
+      ...digest.lines,
+      ...suggestions.map((item) => ({
+        slug: item.slug,
+        title: item.title,
+        text: `${item.seasonNumber ? `Season ${item.seasonNumber}` : 'The movie'} may arrive ${item.precision === 'DAY' ? 'on' : 'in'} ${displayPeriod(item.date, item.precision)}, says ${sourceNames[item.origin] ?? item.origin}. Confirm it under Following.`,
+      })),
+      ...news.map((item) => ({
+        slug: item.slug,
+        title: item.title,
+        text: `${sourceNames[item.source] ?? item.source}: ${item.headline}`,
+        url: item.url,
+      })),
+    ],
+    keys: [
+      ...digest.keys,
+      ...suggestions.map((item) => ({
+        key: `suggestion:${item.id}`,
+        slug: item.slug,
+      })),
+      ...news.map((item) => ({
+        key: `news:${item.slug}:${item.url}`,
+        slug: item.slug,
+      })),
+    ],
+  };
+}
+
 function escapeHtml(value: string) {
   return value
     .replaceAll('&', '&amp;')
@@ -126,6 +199,7 @@ function escapeHtml(value: string) {
 
 export function renderEmail(lines: AlertLine[], webOrigin: string) {
   const link = (line: AlertLine) =>
+    line.url ??
     new URL(`/title/${encodeURIComponent(line.slug)}`, webOrigin).toString();
   const subject =
     lines.length === 1

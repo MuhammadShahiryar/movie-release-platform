@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { validateWorkerEnvironment } from '@movie-platform/config';
 import { AlertsModule } from './alerts/alerts.module';
+import { NewsModule } from './news/news.module';
 import { AppService } from './app.service';
 import { IngestionModule } from './ingestion/ingestion.module';
 
@@ -15,6 +16,7 @@ import { IngestionModule } from './ingestion/ingestion.module';
     }),
     IngestionModule,
     AlertsModule,
+    NewsModule,
   ],
   providers: [AppService],
 })

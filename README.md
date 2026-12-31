@@ -14,7 +14,7 @@ It does not host or stream media. Metadata comes from TMDb, and streaming availa
 - Browse and search by cinema, language, genre and year, with vote-weighted rating order.
 - Following titles, with an email when a date is announced, moves, disappears or arrives.
 
-Not built yet: Telegram alerts, announcement tracking from news, and deployment. Accounts, admin roles, approval workflows and a full historical import are deliberately out of scope for now.
+Not built yet: Telegram alerts and deployment. Accounts, admin roles, approval workflows and a full historical import are deliberately out of scope for now.
 
 ## Quick start
 
@@ -40,6 +40,13 @@ Run `corepack pnpm catalog:refresh` once a day. It is safe to repeat: titles che
 ## Alerts
 
 `catalog:refresh` ends by emailing one summary of everything new about followed titles. `corepack pnpm alerts:send` sends it without refreshing. By default the email lands in the local Mailpit inbox at `http://localhost:8025`; set the `SMTP_*`, `EMAIL_FROM` and `ALERT_EMAIL_TO` variables in `.env` for real delivery.
+
+Before sending, both commands look for news about followed titles that are still to come, at most once every 20 hours per title:
+
+- English Wikipedia, for a stated release date when TMDb has none.
+- The Deadline and Variety feeds for that title, for headlines and dates.
+
+A date found this way is only a suggestion until you accept it on the Following page, where you can also add a date yourself. TMDb's own date always replaces it. Dates are found with fixed rules (`apps/worker/src/news/date-finder.ts`), so unusual wording can be missed. Coverage is best for English-language titles.
 
 Following is for one person and has no sign-in, so the API disables it when `NODE_ENV=production`.
 
