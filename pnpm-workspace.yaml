@@ -4,7 +4,9 @@ packages:
 minimumReleaseAge: 1440
 overrides:
   bser: 2.1.1
+  es-toolkit: ^1.53.1
   fb-watchman: 2.0.2
+  multer: ^2.5.0
 allowBuilds:
   "@parcel/watcher": true
   argon2: true

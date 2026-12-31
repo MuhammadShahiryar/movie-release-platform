@@ -117,6 +117,9 @@ export function mapTmdbWork(
   if (!detail.poster_path) warnings.push('missing-poster');
   if (!isMovie) warnings.push('country-specific-tv-air-date-unavailable');
 
+  const hasReleaseData = isMovie && Boolean(detail.release_dates);
+  if (isMovie && !hasReleaseData) warnings.push('missing-release-dates');
+
   const releaseEvents = isMovie
     ? (detail.release_dates?.results ?? []).flatMap((region) =>
         region.release_dates.flatMap((release, index) => {
@@ -191,6 +194,7 @@ export function mapTmdbWork(
         })),
     sourceRating:
       voteCount > 0 ? { value: voteAverage, scale: 10, voteCount } : null,
+    hasReleaseData,
     releaseEvents,
     availability: mapAvailability(detail),
     warnings,

@@ -66,6 +66,8 @@ export interface ProviderWorkCandidate {
     scale: number;
     voteCount: number;
   } | null;
+  /** False when the provider response omitted its regional release list. */
+  hasReleaseData: boolean;
   releaseEvents: ProviderReleaseCandidate[];
   availability: ProviderAvailabilityCandidate[];
   warnings: string[];

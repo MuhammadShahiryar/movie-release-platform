@@ -9,6 +9,7 @@ export {
   ilike,
   inArray,
   isNull,
+  notInArray,
   max,
   min,
   sql,

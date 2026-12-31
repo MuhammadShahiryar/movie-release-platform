@@ -28,6 +28,7 @@ function candidate(
     genres: [],
     seasons: [],
     sourceRating: null,
+    hasReleaseData: true,
     releaseEvents: [],
     availability: [],
     warnings: [],

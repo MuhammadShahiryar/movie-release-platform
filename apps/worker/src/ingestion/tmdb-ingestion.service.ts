@@ -20,6 +20,8 @@ import {
   works,
   workWatchOffers,
   countries,
+  dateChanges,
+  notInArray,
 } from '@movie-platform/db';
 import type {
   ProviderMediaKind,
@@ -27,6 +29,12 @@ import type {
 } from '@movie-platform/shared';
 import { DatabaseService } from '../database/database.service';
 import { TmdbClient } from '../providers/tmdb/tmdb.client';
+import {
+  type DateChange,
+  diffPrimaryDate,
+  diffReleaseDates,
+  diffSeasonDates,
+} from './date-changes';
 
 export interface IngestTmdbWorkInput {
   mediaKind: ProviderMediaKind;
@@ -612,6 +620,53 @@ export class TmdbIngestionService {
           .onConflictDoNothing();
       }
 
+      const detectedChanges: DateChange[] = [];
+      if (
+        existingWork?.type === 'MOVIE' &&
+        !protectedFields.has('firstKnownDate')
+      ) {
+        detectedChanges.push(
+          ...diffPrimaryDate(
+            existingWork.firstKnownDate,
+            normalizedDate(candidate.primaryDate),
+          ),
+        );
+      }
+
+      if (existingWork && candidate.seasons.length) {
+        const previousSeasons = await transaction
+          .select({
+            seasonNumber: seasons.seasonNumber,
+            airDate: seasons.airDate,
+          })
+          .from(seasons)
+          .where(eq(seasons.workId, workId));
+        detectedChanges.push(
+          ...diffSeasonDates(
+            previousSeasons,
+            candidate.seasons.map((season) => ({
+              seasonNumber: season.seasonNumber,
+              airDate: normalizedDate(season.airDate),
+            })),
+          ),
+        );
+        await transaction.delete(seasons).where(
+          and(
+            eq(seasons.workId, workId),
+            notInArray(
+              seasons.seasonNumber,
+              candidate.seasons.map((season) => season.seasonNumber),
+            ),
+          ),
+        );
+        // Provider IDs can move between season numbers. Clear them first so the
+        // unique index does not reject the upserts below.
+        await transaction
+          .update(seasons)
+          .set({ tmdbId: null })
+          .where(eq(seasons.workId, workId));
+      }
+
       for (const season of candidate.seasons) {
         await transaction
           .insert(seasons)
@@ -638,6 +693,34 @@ export class TmdbIngestionService {
               updatedAt: fetchedAt,
             },
           });
+      }
+
+      if (existingWork && candidate.hasReleaseData) {
+        const previousReleases = await transaction
+          .select({
+            countryCode: releaseEvents.countryCode,
+            releaseType: releaseEvents.releaseType,
+            releaseDate: releaseEvents.releaseDate,
+          })
+          .from(releaseEvents)
+          .where(eq(releaseEvents.sourceRecordId, sourceRecord.id));
+        detectedChanges.push(
+          ...diffReleaseDates(
+            previousReleases,
+            candidate.releaseEvents
+              .map((event) => ({
+                countryCode: event.countryCode.toUpperCase(),
+                releaseType: event.releaseType,
+                releaseDate: normalizedDate(event.releaseDate),
+              }))
+              .filter((event) => countryCodes.includes(event.countryCode)),
+          ),
+        );
+        // The provider sends the complete list, so anything it no longer lists
+        // is an outdated date rather than an additional release.
+        await transaction
+          .delete(releaseEvents)
+          .where(eq(releaseEvents.sourceRecordId, sourceRecord.id));
       }
 
       for (const event of candidate.releaseEvents) {
@@ -750,6 +833,18 @@ export class TmdbIngestionService {
               sourceRecordId: sourceRecord.id,
             },
           });
+      }
+
+      if (detectedChanges.length) {
+        await transaction.insert(dateChanges).values(
+          detectedChanges.map((change) => ({
+            ...change,
+            releaseType:
+              change.releaseType as (typeof releaseEvents.$inferInsert)['releaseType'],
+            workId,
+            detectedAt: fetchedAt,
+          })),
+        );
       }
 
       await transaction

@@ -86,6 +86,18 @@ export const watchlistStatusEnum = pgEnum("watchlist_status", [
   "DROPPED",
 ]);
 
+export const dateChangeScopeEnum = pgEnum("date_change_scope", [
+  "PRIMARY",
+  "RELEASE",
+  "SEASON",
+]);
+export const dateChangeKindEnum = pgEnum("date_change_kind", [
+  "ADDED",
+  "DATE_SET",
+  "DATE_CHANGED",
+  "DATE_REMOVED",
+]);
+
 export const roles = pgTable(
   "roles",
   {
@@ -705,6 +717,31 @@ export const releaseEvents = pgTable(
       "release_events_global_country_check",
       sql`${table.releaseType} <> 'GLOBAL_THEATRICAL_PREMIERE' OR ${table.countryCode} IS NULL`,
     ),
+  ],
+);
+
+export const dateChanges = pgTable(
+  "date_changes",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workId: uuid("work_id")
+      .notNull()
+      .references(() => works.id, { onDelete: "cascade" }),
+    scope: dateChangeScopeEnum("scope").notNull(),
+    kind: dateChangeKindEnum("kind").notNull(),
+    seasonNumber: integer("season_number"),
+    countryCode: char("country_code", { length: 2 }).references(
+      () => countries.code,
+      { onDelete: "restrict" },
+    ),
+    releaseType: releaseTypeEnum("release_type"),
+    previousDate: date("previous_date", { mode: "string" }),
+    newDate: date("new_date", { mode: "string" }),
+    detectedAt: timestamp("detected_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    index("date_changes_work_detected_idx").on(table.workId, table.detectedAt),
+    index("date_changes_detected_idx").on(table.detectedAt),
   ],
 );
 
