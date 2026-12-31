@@ -4,6 +4,9 @@ import { CalendarDays, Film, Star, Tv } from "lucide-react";
 import type { CatalogItem } from "@/lib/api";
 import { imageUrl } from "@/lib/api";
 
+/** Below this, an average says more about one fan than about the title. */
+const MIN_VOTES = 5;
+
 export function CatalogCard({ item }: { item: CatalogItem }) {
   const poster = imageUrl(item.posterPath);
   const year = item.firstKnownDate?.slice(0, 4) ?? "TBA";
@@ -41,12 +44,12 @@ export function CatalogCard({ item }: { item: CatalogItem }) {
           <span>
             <CalendarDays size={14} /> {year}
           </span>
-          {item.rating !== null ? (
+          {item.rating !== null && (item.voteCount ?? 0) >= MIN_VOTES ? (
             <span className="rating">
               <Star size={14} fill="currentColor" /> {item.rating.toFixed(1)}
             </span>
           ) : (
-            <span>Not rated</span>
+            <span>Few votes</span>
           )}
         </div>
         {item.genres.length ? (

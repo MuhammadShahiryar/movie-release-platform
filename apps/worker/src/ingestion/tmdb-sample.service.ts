@@ -96,7 +96,7 @@ export class TmdbSampleService {
     for (let page = 1; candidates.length < requested; page += 1) {
       const result = await this.tmdb.discover({
         mediaKind,
-        includeAdult: true,
+        includeAdult: false,
         page,
       });
       for (const externalId of result.externalIds) {

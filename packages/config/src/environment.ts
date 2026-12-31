@@ -42,7 +42,7 @@ const apiEnvironmentSchema = commonSchema
 const workerEnvironmentSchema = commonSchema
   .extend({
     WORKER_MODE: z
-      .enum(["continuous", "one-shot", "sample"])
+      .enum(["continuous", "one-shot", "sample", "refresh"])
       .default("continuous"),
     TMDB_CONCURRENCY: z.coerce.number().int().positive().max(20).default(4),
     TMDB_SAMPLE_MOVIES: z.coerce.number().int().min(0).max(100).default(25),

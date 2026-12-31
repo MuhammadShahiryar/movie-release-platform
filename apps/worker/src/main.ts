@@ -2,6 +2,7 @@ import { NestFactory } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import type { WorkerEnvironment } from '@movie-platform/config';
 import { AppModule } from './app.module';
+import { CatalogRefreshService } from './ingestion/catalog-refresh.service';
 import { TmdbIngestionService } from './ingestion/tmdb-ingestion.service';
 import { TmdbSampleService } from './ingestion/tmdb-sample.service';
 
@@ -21,6 +22,16 @@ async function bootstrap() {
       })!,
     });
     console.log(JSON.stringify(result));
+    await app.close();
+    return;
+  }
+
+  if (workerMode === 'refresh') {
+    const result = await app
+      .get(CatalogRefreshService)
+      .refresh(config.get('TMDB_CONCURRENCY', { infer: true }));
+    console.log(JSON.stringify(result, null, 2));
+    if (result.failed > 0) process.exitCode = 1;
     await app.close();
     return;
   }

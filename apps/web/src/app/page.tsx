@@ -1,49 +1,136 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { ArrowRight, Clapperboard, Globe2, Sparkles } from "lucide-react";
+import { ArrowRight, CalendarDays, Heart, Sparkles } from "lucide-react";
 import { CatalogGrid } from "@/components/catalog-grid";
 import { CatalogSkeleton } from "@/components/catalog-skeleton";
-import { getCatalog, getCatalogStats } from "@/lib/api";
+import { ReleaseGrid } from "@/components/release-grid";
+import {
+  type DateNewsItem,
+  getCatalog,
+  getDateNews,
+  getReleases,
+} from "@/lib/api";
+import { displayDate, isoDaysFromNow } from "@/lib/dates";
+import { getTaste, tasteParameters } from "@/lib/taste";
 
-async function LatestCatalog() {
-  const [catalog, status] = await Promise.all([
-    getCatalog({ limit: "12", sort: "popularity" }),
-    getCatalogStats(),
+function newsText(item: DateNewsItem) {
+  const subject = item.seasonNumber ? `Season ${item.seasonNumber}` : "Release";
+  const date = displayDate(item.newDate, "no date yet");
+  if (item.kind === "ADDED") return `${subject} announced: ${date}`;
+  if (item.kind === "DATE_SET") return `${subject} now has a date: ${date}`;
+  if (item.kind === "DATE_REMOVED") return `${subject} lost its date`;
+  return `${subject} moved from ${displayDate(item.previousDate, "no date")} to ${date}`;
+}
+
+function SectionHeading({
+  eyebrow,
+  title,
+  href,
+  link,
+}: {
+  eyebrow: string;
+  title: string;
+  href?: string;
+  link?: string;
+}) {
+  return (
+    <div className="section-heading">
+      <div>
+        <span className="eyebrow">{eyebrow}</span>
+        <h2>{title}</h2>
+      </div>
+      {href ? (
+        <Link className="text-link" href={href}>
+          {link} <ArrowRight size={17} />
+        </Link>
+      ) : null}
+    </div>
+  );
+}
+
+async function PersonalHome() {
+  const taste = await getTaste();
+  const filters = tasteParameters(taste);
+  const [upcoming, recent, news, popular] = await Promise.all([
+    getReleases({ ...filters, limit: "12" }),
+    getReleases({
+      ...filters,
+      from: isoDaysFromNow(-30),
+      to: isoDaysFromNow(0),
+      order: "desc",
+      limit: "12",
+    }),
+    getDateNews(filters),
+    getCatalog({ ...filters, limit: "12", sort: "popularity" }),
   ]);
+  const isEmpty = ![upcoming, recent, popular].some(({ data }) => data.length);
 
   return (
     <>
-      <section className="stat-strip" aria-label="Catalog status">
-        <div>
-          <strong>{status.data.movies.toLocaleString()}</strong>
-          <span>movies</span>
-        </div>
-        <div>
-          <strong>{status.data.tv.toLocaleString()}</strong>
-          <span>series</span>
-        </div>
-        <div>
-          <strong>{status.data.seasons.toLocaleString()}</strong>
-          <span>seasons mapped</span>
-        </div>
-        <div>
-          <strong>Global</strong>
-          <span>country coverage</span>
-        </div>
-      </section>
+      <aside className="taste-banner">
+        <p>
+          {taste
+            ? "This page follows your taste."
+            : "Tell us which cinemas and genres you love, and this page becomes yours."}
+        </p>
+        <Link className="primary-link" href="/taste">
+          <Heart size={17} /> {taste ? "Change my taste" : "Choose my taste"}
+        </Link>
+      </aside>
 
-      <section className="section-block">
-        <div className="section-heading">
-          <div>
-            <span className="eyebrow">Live from our database</span>
-            <h2>Popular across the atlas</h2>
-          </div>
-          <Link className="text-link" href="/movies">
-            Browse everything <ArrowRight size={17} />
-          </Link>
+      {isEmpty ? (
+        <div className="empty-panel">
+          <span>Nothing matches this mix yet.</span>
+          <p>Try fewer genres or languages in your taste.</p>
         </div>
-        <CatalogGrid items={catalog.data} />
-      </section>
+      ) : null}
+
+      {news.data.length ? (
+        <section className="section-block">
+          <SectionHeading eyebrow="Date news" title="Announced and moved" />
+          <ul className="news-list">
+            {news.data.slice(0, 8).map((item) => (
+              <li
+                key={`${item.slug}-${item.seasonNumber}-${item.kind}-${item.detectedAt}`}
+              >
+                <Link href={`/title/${item.slug}`}>{item.title}</Link>
+                <span>{newsText(item)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {upcoming.data.length ? (
+        <section className="section-block">
+          <SectionHeading
+            eyebrow="Next up"
+            title="Coming soon"
+            href="/upcoming"
+            link="See the calendar"
+          />
+          <ReleaseGrid items={upcoming.data} />
+        </section>
+      ) : null}
+
+      {recent.data.length ? (
+        <section className="section-block">
+          <SectionHeading eyebrow="Last 30 days" title="Just released" />
+          <ReleaseGrid items={recent.data} />
+        </section>
+      ) : null}
+
+      {popular.data.length ? (
+        <section className="section-block">
+          <SectionHeading
+            eyebrow="Right now"
+            title="Popular"
+            href="/search"
+            link="Browse everything"
+          />
+          <CatalogGrid items={popular.data} />
+        </section>
+      ) : null}
     </>
   );
 }
@@ -64,9 +151,9 @@ export default function Home() {
               <span>We map where they land.</span>
             </h1>
             <p>
-              Explore films, television, miniseries, release dates, and
-              streaming availability from around the world—kept in sync and
-              served from our own catalog.
+              Know when the next season or film arrives, from Pakistani dramas
+              and South Indian cinema to Korean, Turkish, European and American
+              screens.
             </p>
             <form className="hero-search" action="/search">
               <label className="sr-only" htmlFor="hero-query">
@@ -82,11 +169,11 @@ export default function Home() {
               <button type="submit">Explore</button>
             </form>
             <div className="hero-actions">
-              <Link className="primary-link" href="/movies">
-                <Clapperboard size={18} /> Browse movies
+              <Link className="primary-link" href="/upcoming">
+                <CalendarDays size={18} /> See what’s coming
               </Link>
-              <Link className="secondary-link" href="/tv">
-                <Globe2 size={18} /> Explore television
+              <Link className="secondary-link" href="/taste">
+                <Heart size={18} /> Choose my taste
               </Link>
             </div>
           </div>
@@ -103,7 +190,7 @@ export default function Home() {
 
       <div className="page-container home-content">
         <Suspense fallback={<CatalogSkeleton count={12} />}>
-          <LatestCatalog />
+          <PersonalHome />
         </Suspense>
       </div>
     </>

@@ -658,7 +658,7 @@ a {
 
 .filter-bar {
   display: grid;
-  grid-template-columns: 1.6fr repeat(5, minmax(100px, 0.7fr)) auto;
+  grid-template-columns: 1.5fr repeat(6, minmax(96px, 0.7fr)) auto;
   align-items: end;
   gap: 10px;
   padding: 14px;
@@ -1210,6 +1210,141 @@ a.offer-card:hover {
   margin-bottom: 0;
   color: var(--muted);
   line-height: 1.65;
+}
+
+.catalog-pill {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+.taste-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 28px;
+  padding: 18px 22px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.taste-banner p {
+  margin: 0;
+}
+.news-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+.news-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 20px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.news-list a {
+  font-weight: 700;
+}
+.news-list a:hover {
+  color: var(--coral-dark);
+}
+.news-list span {
+  color: var(--muted);
+}
+.release-date {
+  color: var(--teal);
+  font-weight: 700;
+}
+.tab-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.tab-row nav {
+  display: flex;
+  gap: 8px;
+}
+.tab-row nav a {
+  padding: 9px 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+}
+.tab-row nav a[aria-current="page"] {
+  border-color: var(--deep);
+  background: var(--deep);
+  color: white;
+}
+.taste-form {
+  display: grid;
+  gap: 32px;
+}
+.choice-group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.choice-group legend {
+  font-family: var(--font-heading), sans-serif;
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+.choice-group p {
+  margin: 4px 0 14px;
+  color: var(--muted);
+}
+.choice-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.choice {
+  position: relative;
+  cursor: pointer;
+}
+.choice input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.choice span {
+  display: block;
+  padding: 10px 17px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+}
+.choice input:checked + span {
+  border-color: var(--teal);
+  background: var(--teal);
+  color: white;
+}
+.choice input:focus-visible + span {
+  outline: 3px solid rgba(239, 91, 76, 0.72);
+  outline-offset: 3px;
+}
+.taste-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+.taste-actions button {
+  border: 0;
+  cursor: pointer;
+}
+.plain-link {
+  background: none;
+  color: var(--muted);
+  text-decoration: underline;
 }
 
 @media (max-width: 1050px) {

@@ -29,6 +29,14 @@ import {
   sql,
 } from '@movie-platform/db';
 import { DatabaseService } from '../database/database.service';
+import {
+  parseTasteFilters,
+  type RawCatalogQuery,
+  singleQueryValue,
+  type TasteFilters,
+  tasteConditions,
+  visibleWork,
+} from './catalog.query';
 
 const listSorts = [
   'popularity',
@@ -39,29 +47,14 @@ const listSorts = [
 ] as const;
 type ListSort = (typeof listSorts)[number];
 
-export interface ParsedCatalogQuery {
+export interface ParsedCatalogQuery extends TasteFilters {
   type: 'all' | 'movie' | 'tv';
   q?: string;
-  genre?: string;
-  country?: string;
   year?: number;
   sort: ListSort;
   order: 'asc' | 'desc';
   page: number;
   limit: number;
-}
-
-type RawQueryValue = string | string[] | undefined;
-export type RawCatalogQuery = Record<string, RawQueryValue>;
-
-function singleQueryValue(value: RawQueryValue, name: string) {
-  if (Array.isArray(value)) {
-    throw new BadRequestException(`${name} must be provided at most once`);
-  }
-  if (value !== undefined && typeof value !== 'string') {
-    throw new BadRequestException(`${name} must be a string`);
-  }
-  return value;
 }
 
 function parsePositiveInteger(
@@ -77,15 +70,6 @@ function parsePositiveInteger(
     );
   }
   return parsed;
-}
-
-function normalizedGenreSlug(value: string) {
-  return value
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
 }
 
 function escapeLikePattern(value: string) {
@@ -120,18 +104,6 @@ export function parseCatalogQuery(query: RawCatalogQuery): ParsedCatalogQuery {
     throw new BadRequestException('q must not exceed 120 characters');
   }
 
-  const countryValue = singleQueryValue(query.country, 'country')?.trim();
-  if (countryValue && !/^[a-z]{2}$/i.test(countryValue)) {
-    throw new BadRequestException(
-      'country must be a two-letter ISO 3166-1 code',
-    );
-  }
-
-  const genreValue = singleQueryValue(query.genre, 'genre')?.trim();
-  if (genreValue && genreValue.length > 80) {
-    throw new BadRequestException('genre must not exceed 80 characters');
-  }
-
   const page = parsePositiveInteger(
     singleQueryValue(query.page, 'page'),
     1,
@@ -144,8 +116,7 @@ export function parseCatalogQuery(query: RawCatalogQuery): ParsedCatalogQuery {
   return {
     type: type as ParsedCatalogQuery['type'],
     q,
-    genre: genreValue ? normalizedGenreSlug(genreValue) : undefined,
-    country: countryValue?.toUpperCase(),
+    ...parseTasteFilters(query),
     year,
     sort: sort as ListSort,
     order,
@@ -177,10 +148,7 @@ export class CatalogService {
   constructor(private readonly database: DatabaseService) {}
 
   async stats() {
-    const publishedWork = and(
-      isNull(works.deletedAt),
-      eq(works.publicationStatus, 'PUBLISHED'),
-    );
+    const publishedWork = visibleWork();
     const [workCounts, [dateRange], [seasonCount], [episodeCount]] =
       await Promise.all([
         this.database.db
@@ -225,10 +193,7 @@ export class CatalogService {
 
   async list(rawQuery: RawCatalogQuery) {
     const query = parseCatalogQuery(rawQuery);
-    const conditions: SQL[] = [
-      isNull(works.deletedAt),
-      eq(works.publicationStatus, 'PUBLISHED'),
-    ];
+    const conditions: SQL[] = [visibleWork(), ...tasteConditions(query)];
 
     if (query.type !== 'all') {
       conditions.push(
@@ -236,8 +201,9 @@ export class CatalogService {
       );
     }
     if (query.q) {
+      const pattern = `%${escapeLikePattern(query.q)}%`;
       conditions.push(
-        sql`${works.canonicalTitle} ilike ${`%${escapeLikePattern(query.q)}%`} escape '\\'`,
+        sql`(${works.canonicalTitle} ilike ${pattern} escape '\\' or ${works.originalTitle} ilike ${pattern} escape '\\')`,
       );
     }
     if (query.year) {
@@ -245,20 +211,6 @@ export class CatalogService {
         sql`${works.firstKnownDate} >= ${`${query.year}-01-01`} and ${works.firstKnownDate} <= ${`${query.year}-12-31`}`,
       );
     }
-    if (query.genre) {
-      conditions.push(sql`exists (
-        select 1 from ${workGenres} wg
-        inner join ${genres} g on g.id = wg.genre_id
-        where wg.work_id = "works"."id" and g.slug = ${query.genre}
-      )`);
-    }
-    if (query.country) {
-      conditions.push(sql`exists (
-        select 1 from ${workCountries} wc
-        where wc.work_id = "works"."id" and wc.country_code = ${query.country}
-      )`);
-    }
-
     const where = and(...conditions);
     const latestRating = sql<number | null>`(
       select sr.rating_value from ${sourceRatings} sr
@@ -272,7 +224,12 @@ export class CatalogService {
     )`;
 
     let sortExpression: SQL = sql`${works.popularity}`;
-    if (query.sort === 'rating') sortExpression = latestRating;
+    // Weighted towards an average score until a title has enough votes, so one
+    // enthusiastic vote cannot outrank a widely loved title.
+    if (query.sort === 'rating')
+      sortExpression = sql`(
+        coalesce(${latestRating} * ${latestVoteCount}, 0) + 6.5 * 50
+      ) / (coalesce(${latestVoteCount}, 0) + 50)`;
     if (query.sort === 'release_date')
       sortExpression = sql`${works.firstKnownDate}`;
     if (query.sort === 'title') sortExpression = sql`${works.canonicalTitle}`;
@@ -298,6 +255,7 @@ export class CatalogService {
           posterPath: works.posterPath,
           backdropPath: works.backdropPath,
           isAdult: works.isAdult,
+          languageCode: works.originalLanguageCode,
           productionStatus: works.productionStatus,
           runtimeMinutes: works.runtimeMinutes,
           popularity: works.popularity,
@@ -384,13 +342,7 @@ export class CatalogService {
     const [work] = await this.database.db
       .select()
       .from(works)
-      .where(
-        and(
-          eq(works.slug, slug),
-          isNull(works.deletedAt),
-          eq(works.publicationStatus, 'PUBLISHED'),
-        ),
-      )
+      .where(and(eq(works.slug, slug), visibleWork()))
       .limit(1);
     if (!work) throw new NotFoundException('Catalog title not found');
 
@@ -430,8 +382,8 @@ export class CatalogService {
         })
         .from(releaseEvents)
         .where(eq(releaseEvents.workId, work.id))
-        .orderBy(sql`${releaseEvents.releaseDate} desc nulls last`)
-        .limit(30),
+        .orderBy(asc(releaseEvents.countryCode), asc(releaseEvents.releaseDate))
+        .limit(400),
       this.database.db
         .select({
           countryCode: workWatchOffers.countryCode,
@@ -452,7 +404,7 @@ export class CatalogService {
           ),
         )
         .orderBy(asc(workWatchOffers.countryCode), asc(watchProviders.name))
-        .limit(36),
+        .limit(500),
       this.database.db
         .select({
           id: seasons.id,
@@ -524,6 +476,7 @@ export class CatalogService {
         posterPath: work.posterPath,
         backdropPath: work.backdropPath,
         isAdult: work.isAdult,
+        languageCode: work.originalLanguageCode,
         productionStatus: work.productionStatus,
         runtimeMinutes: work.runtimeMinutes,
         popularity: numberOrNull(work.popularity),

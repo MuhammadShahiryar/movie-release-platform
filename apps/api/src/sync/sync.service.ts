@@ -97,7 +97,7 @@ export class SyncService {
           mode: 'manual',
           historicalBackfillEnabled: false,
           message:
-            'Historical queue execution remains disabled until the vertical slice is accepted.',
+            'The catalog is updated by running pnpm catalog:refresh once a day.',
         },
       },
     };

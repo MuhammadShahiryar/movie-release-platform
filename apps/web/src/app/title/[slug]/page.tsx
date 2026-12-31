@@ -4,16 +4,41 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { CalendarDays, Clock3, ExternalLink, Globe2, Star } from "lucide-react";
-import { ApiRequestError, getCatalogDetail, imageUrl } from "@/lib/api";
+import {
+  ApiRequestError,
+  type CatalogDetail,
+  getCatalogDetail,
+  imageUrl,
+} from "@/lib/api";
+import { displayDate } from "@/lib/dates";
 
-function displayDate(value: string | null) {
-  if (!value) return "Date unavailable";
-  return new Intl.DateTimeFormat("en", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(`${value}T00:00:00Z`));
+const offerColumns = [
+  { label: "Subscription", types: ["FLATRATE"] },
+  { label: "Free", types: ["FREE", "ADS"] },
+  { label: "Rent or buy", types: ["RENT", "BUY"] },
+];
+
+function offersByCountry(offers: CatalogDetail["offers"]) {
+  const names = new Intl.DisplayNames(["en"], { type: "region" });
+  const codes = [...new Set(offers.map((offer) => offer.countryCode))];
+  return codes
+    .map((code) => ({
+      code,
+      name: names.of(code) ?? code,
+      columns: offerColumns.map(({ types }) =>
+        [
+          ...new Set(
+            offers
+              .filter(
+                (offer) =>
+                  offer.countryCode === code && types.includes(offer.offerType),
+              )
+              .map((offer) => offer.providerName),
+          ),
+        ].join(", "),
+      ),
+    }))
+    .sort((left, right) => left.name.localeCompare(right.name));
 }
 
 async function getTitleOrNotFound(slug: string) {
@@ -67,7 +92,8 @@ async function TitleDetail({ slug }: { slug: string }) {
             ) : null}
             <div className="detail-facts">
               <span>
-                <CalendarDays size={16} /> {displayDate(title.firstKnownDate)}
+                <CalendarDays size={16} />{" "}
+                {displayDate(title.firstKnownDate, "Date not announced")}
               </span>
               {title.runtimeMinutes ? (
                 <span>
@@ -136,7 +162,10 @@ async function TitleDetail({ slug }: { slug: string }) {
             <div className="section-heading compact">
               <div>
                 <span className="eyebrow">Episode guide</span>
-                <h2>{title.seasons.length} seasons</h2>
+                <h2>
+                  {title.seasons.length}{" "}
+                  {title.seasons.length === 1 ? "season" : "seasons"}
+                </h2>
               </div>
             </div>
             <div className="season-grid">
@@ -145,8 +174,10 @@ async function TitleDetail({ slug }: { slug: string }) {
                   <span>Season {season.seasonNumber}</span>
                   <h3>{season.name || `Season ${season.seasonNumber}`}</h3>
                   <p>
-                    {season.episodeCount ?? "Unknown"} episodes ·{" "}
-                    {season.airDate?.slice(0, 4) ?? "TBA"}
+                    {season.episodeCount
+                      ? `${season.episodeCount} episodes · `
+                      : ""}
+                    {displayDate(season.airDate, "Date not announced")}
                   </p>
                   {season.overview ? <small>{season.overview}</small> : null}
                 </article>
@@ -177,7 +208,9 @@ async function TitleDetail({ slug }: { slug: string }) {
                     <tr key={release.id}>
                       <td>{release.countryCode ?? "Global"}</td>
                       <td>{release.releaseType.replaceAll("_", " ")}</td>
-                      <td>{displayDate(release.releaseDate)}</td>
+                      <td>
+                        {displayDate(release.releaseDate, "Date not announced")}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -197,43 +230,31 @@ async function TitleDetail({ slug }: { slug: string }) {
             <div className="section-heading compact">
               <div>
                 <span className="eyebrow">Availability</span>
-                <h2>Watch providers</h2>
+                <h2>Where to watch</h2>
               </div>
             </div>
-            <div className="offer-grid">
-              {title.offers.map((offer, index) => {
-                const content = (
-                  <>
-                    <strong>{offer.providerName}</strong>
-                    <span>
-                      {offer.countryCode} · {offer.offerType}
-                    </span>
-                  </>
-                );
-                const key = `${offer.countryCode}-${offer.providerName}-${offer.offerType}-${index}`;
-                return offer.destinationUrl ? (
-                  <a
-                    className="offer-card"
-                    href={offer.destinationUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    key={key}
-                  >
-                    {content}
-                  </a>
-                ) : (
-                  <div className="offer-card" key={key}>
-                    {content}
-                  </div>
-                );
-              })}
+            <div className="data-table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Country</th>
+                    {offerColumns.map(({ label }) => (
+                      <th key={label}>{label}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {offersByCountry(title.offers).map((country) => (
+                    <tr key={country.code}>
+                      <td>{country.name}</td>
+                      {country.columns.map((names, index) => (
+                        <td key={offerColumns[index].label}>{names || "–"}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-            {title.offerCount > title.offers.length ? (
-              <p className="data-note">
-                Showing {title.offers.length} of{" "}
-                {title.offerCount.toLocaleString()} provider entries.
-              </p>
-            ) : null}
             <p className="data-note">
               Availability information is supplied by JustWatch through TMDb and
               can change over time.

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Search } from "lucide-react";
 import { CatalogGrid } from "./catalog-grid";
-import { getCatalog } from "@/lib/api";
+import { getCatalog, getFacets } from "@/lib/api";
 
 type SearchParameters = Record<string, string | string[] | undefined>;
 
@@ -21,6 +21,32 @@ function paginationHref(
   }
   search.set("page", String(page));
   return `${pathname}?${search.toString()}`;
+}
+
+function FilterSelect({
+  label,
+  name,
+  value,
+  options,
+}: {
+  label: string;
+  name: string;
+  value: string | undefined;
+  options: Array<{ value: string; label: string }>;
+}) {
+  return (
+    <label>
+      <span>{label}</span>
+      <select name={name} defaultValue={value ?? ""}>
+        <option value="">Any</option>
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
 }
 
 export async function CatalogPage({
@@ -43,12 +69,16 @@ export async function CatalogPage({
     year: first(raw.year),
     country: first(raw.country),
     genre: first(raw.genre),
+    language: first(raw.language),
     sort: first(raw.sort) ?? "popularity",
     order: first(raw.order),
     page: first(raw.page) ?? "1",
     limit: "24",
   };
-  const catalog = await getCatalog(parameters);
+  const [catalog, facets] = await Promise.all([
+    getCatalog(parameters),
+    getFacets(),
+  ]);
   if (catalog.meta.total > 0 && catalog.meta.page > catalog.meta.totalPages) {
     redirect(paginationHref(pathname, parameters, catalog.meta.totalPages));
   }
@@ -56,7 +86,7 @@ export async function CatalogPage({
   return (
     <div className="page-container catalog-page">
       <div className="page-title">
-        <span className="eyebrow">Database catalog</span>
+        <span className="eyebrow">Browse</span>
         <h1>{heading}</h1>
         <p>{description}</p>
       </div>
@@ -84,26 +114,33 @@ export async function CatalogPage({
             placeholder="Any"
           />
         </label>
-        <label>
-          <span>Country</span>
-          <input
-            name="country"
-            defaultValue={parameters.country}
-            placeholder="Any"
-            maxLength={2}
-            pattern="[A-Za-z]{2}"
-            title="Two-letter country code, for example US or PK"
-          />
-        </label>
-        <label>
-          <span>Genre</span>
-          <input
-            name="genre"
-            defaultValue={parameters.genre}
-            placeholder="e.g. Science fiction"
-            maxLength={80}
-          />
-        </label>
+        <FilterSelect
+          label="Cinema"
+          name="country"
+          value={parameters.country}
+          options={facets.data.countries.map(({ code, name }) => ({
+            value: code,
+            label: name,
+          }))}
+        />
+        <FilterSelect
+          label="Language"
+          name="language"
+          value={parameters.language}
+          options={facets.data.languages.map(({ code, name }) => ({
+            value: code,
+            label: name,
+          }))}
+        />
+        <FilterSelect
+          label="Genre"
+          name="genre"
+          value={parameters.genre}
+          options={facets.data.genres.map(({ slug, name }) => ({
+            value: slug,
+            label: name,
+          }))}
+        />
         <label>
           <span>Sort</span>
           <select name="sort" defaultValue={parameters.sort}>

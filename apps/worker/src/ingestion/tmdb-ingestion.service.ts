@@ -2,10 +2,10 @@ import { Injectable } from '@nestjs/common';
 import {
   and,
   eq,
+  inArray,
   fieldProvenance,
   genres,
   ingestionJobs,
-  isNull,
   languages,
   manualOverrides,
   outboxEvents,
@@ -23,9 +23,10 @@ import {
   dateChanges,
   notInArray,
 } from '@movie-platform/db';
-import type {
-  ProviderMediaKind,
-  ProviderWorkCandidate,
+import {
+  WATCH_REGIONS,
+  type ProviderMediaKind,
+  type ProviderWorkCandidate,
 } from '@movie-platform/shared';
 import { DatabaseService } from '../database/database.service';
 import { TmdbClient } from '../providers/tmdb/tmdb.client';
@@ -385,15 +386,19 @@ export class TmdbIngestionService {
             /^[A-Z]{2}$/.test(code) && values.indexOf(code) === index,
         );
 
-      for (const code of countryCodes) {
-        const name = countryName(code);
+      // Shared lookup rows are inserted once and never rewritten, so parallel
+      // imports do not wait on or deadlock each other.
+      if (countryCodes.length) {
         await transaction
           .insert(countries)
-          .values({ code, name, isEnabled: false })
-          .onConflictDoUpdate({
-            target: countries.code,
-            set: { name },
-          });
+          .values(
+            [...countryCodes].sort().map((code) => ({
+              code,
+              name: countryName(code),
+              isEnabled: false,
+            })),
+          )
+          .onConflictDoNothing();
       }
 
       const languageCode = candidate.originalLanguageCode?.toLowerCase();
@@ -402,10 +407,7 @@ export class TmdbIngestionService {
         await transaction
           .insert(languages)
           .values({ code: languageCode, name, isEnabled: false })
-          .onConflictDoUpdate({
-            target: languages.code,
-            set: { name },
-          });
+          .onConflictDoNothing();
       }
 
       const [existingSource] = await transaction
@@ -554,6 +556,10 @@ export class TmdbIngestionService {
         .returning();
 
       if (payloadChanged) {
+        // Only the latest copy is useful; popularity alone changes it daily.
+        await transaction
+          .delete(sourcePayloads)
+          .where(eq(sourcePayloads.sourceRecordId, sourceRecord.id));
         await transaction.insert(sourcePayloads).values({
           sourceRecordId: sourceRecord.id,
           payload: candidate.rawPayload,
@@ -562,17 +568,21 @@ export class TmdbIngestionService {
         });
       }
 
-      for (const fieldName of workProvenanceFields) {
-        if (protectedFields.has(fieldName)) continue;
+      const provenanceFields = workProvenanceFields.filter(
+        (fieldName) => !protectedFields.has(fieldName),
+      );
+      if (provenanceFields.length) {
         await transaction
           .insert(fieldProvenance)
-          .values({
-            entityType: 'work',
-            entityId: workId,
-            fieldName,
-            sourceRecordId: sourceRecord.id,
-            selectedAt: fetchedAt,
-          })
+          .values(
+            provenanceFields.map((fieldName) => ({
+              entityType: 'work',
+              entityId: workId,
+              fieldName,
+              sourceRecordId: sourceRecord.id,
+              selectedAt: fetchedAt,
+            })),
+          )
           .onConflictDoUpdate({
             target: [
               fieldProvenance.entityType,
@@ -606,14 +616,14 @@ export class TmdbIngestionService {
           candidateGenre.name,
           `tmdb-genre-${candidateGenre.externalId}`,
         );
-        const [genre] = await transaction
+        await transaction
           .insert(genres)
           .values({ slug, name: candidateGenre.name })
-          .onConflictDoUpdate({
-            target: genres.slug,
-            set: { name: candidateGenre.name },
-          })
-          .returning({ id: genres.id });
+          .onConflictDoNothing();
+        const [genre] = await transaction
+          .select({ id: genres.id })
+          .from(genres)
+          .where(eq(genres.slug, slug));
         await transaction
           .insert(workGenres)
           .values({ workId, genreId: genre.id })
@@ -723,91 +733,93 @@ export class TmdbIngestionService {
           .where(eq(releaseEvents.sourceRecordId, sourceRecord.id));
       }
 
-      for (const event of candidate.releaseEvents) {
-        const countryCode = event.countryCode.toUpperCase();
-        if (!countryCodes.includes(countryCode)) continue;
-        const releaseDate = normalizedDate(event.releaseDate);
-        await transaction
-          .insert(releaseEvents)
-          .values({
-            workId,
-            countryCode,
-            releaseType: event.releaseType,
-            releaseDate,
-            datePrecision: releaseDate ? 'DAY' : 'TBA',
-            sourceRecordId: sourceRecord.id,
-            sourceOccurrenceKey: event.sourceOccurrenceKey,
-            notes: event.note,
-            updatedAt: fetchedAt,
-          })
-          .onConflictDoUpdate({
-            target: [
-              releaseEvents.sourceRecordId,
-              releaseEvents.sourceOccurrenceKey,
-            ],
-            set: {
-              countryCode,
+      if (candidate.releaseEvents.length) {
+        const rows = candidate.releaseEvents
+          .map((event) => {
+            const releaseDate = normalizedDate(event.releaseDate);
+            return {
+              workId,
+              countryCode: event.countryCode.toUpperCase(),
               releaseType: event.releaseType,
               releaseDate,
-              datePrecision: releaseDate ? 'DAY' : 'TBA',
+              datePrecision: releaseDate ? ('DAY' as const) : ('TBA' as const),
+              sourceRecordId: sourceRecord.id,
+              sourceOccurrenceKey: event.sourceOccurrenceKey,
               notes: event.note,
               updatedAt: fetchedAt,
-            },
-          });
+            };
+          })
+          .filter((row) => countryCodes.includes(row.countryCode));
+        if (rows.length) await transaction.insert(releaseEvents).values(rows);
       }
 
       await transaction
-        .update(workWatchOffers)
-        .set({ expiresAt: fetchedAt })
-        .where(
-          and(
-            eq(workWatchOffers.sourceRecordId, sourceRecord.id),
-            isNull(workWatchOffers.expiresAt),
-          ),
-        );
+        .delete(workWatchOffers)
+        .where(eq(workWatchOffers.sourceRecordId, sourceRecord.id));
 
-      for (const offer of candidate.availability) {
-        const countryCode = offer.countryCode.toUpperCase();
-        if (!countryCodes.includes(countryCode)) continue;
-        const [provider] = await transaction
-          .insert(watchProviders)
-          .values({
-            source: 'TMDB',
-            externalId: offer.providerExternalId,
-            name: offer.providerName,
-            logoPath: offer.logoPath,
-          })
-          .onConflictDoUpdate({
-            target: [watchProviders.source, watchProviders.externalId],
-            set: { name: offer.providerName, logoPath: offer.logoPath },
-          })
-          .returning({ id: watchProviders.id });
+      const offers = [
+        ...new Map(
+          candidate.availability
+            .filter((offer) => WATCH_REGIONS.includes(offer.countryCode))
+            .map((offer) => [
+              `${offer.countryCode}:${offer.providerExternalId}:${offer.offerType}`,
+              offer,
+            ]),
+        ).values(),
+      ];
+      if (offers.length) {
+        const providerIds = [
+          ...new Set(offers.map((offer) => offer.providerExternalId)),
+        ].sort();
         await transaction
-          .insert(workWatchOffers)
-          .values({
+          .insert(watchProviders)
+          .values(
+            providerIds.map((externalId) => {
+              const offer = offers.find(
+                (item) => item.providerExternalId === externalId,
+              )!;
+              return {
+                source: 'TMDB' as const,
+                externalId,
+                name: offer.providerName,
+                logoPath: offer.logoPath,
+              };
+            }),
+          )
+          .onConflictDoNothing();
+        const providers = await transaction
+          .select({
+            id: watchProviders.id,
+            externalId: watchProviders.externalId,
+          })
+          .from(watchProviders)
+          .where(
+            and(
+              eq(watchProviders.source, 'TMDB'),
+              inArray(watchProviders.externalId, providerIds),
+            ),
+          );
+        const providerIdByExternalId = new Map(
+          providers.map((provider) => [provider.externalId, provider.id]),
+        );
+        await transaction.insert(workWatchOffers).values(
+          offers.map((offer) => ({
             workId,
-            watchProviderId: provider.id,
-            countryCode,
+            watchProviderId: providerIdByExternalId.get(
+              offer.providerExternalId,
+            )!,
+            countryCode: offer.countryCode,
             offerType: offer.offerType,
             sourceRecordId: sourceRecord.id,
             destinationUrl: offer.destinationUrl,
             observedAt: fetchedAt,
-          })
-          .onConflictDoUpdate({
-            target: [
-              workWatchOffers.sourceRecordId,
-              workWatchOffers.countryCode,
-              workWatchOffers.watchProviderId,
-              workWatchOffers.offerType,
-            ],
-            set: {
-              destinationUrl: offer.destinationUrl,
-              observedAt: fetchedAt,
-              expiresAt: null,
-            },
-          });
+          })),
+        );
       }
 
+      await transaction
+        .delete(sourceRatings)
+        .where(eq(sourceRatings.sourceRecordId, sourceRecord.id));
       if (candidate.sourceRating) {
         await transaction
           .insert(sourceRatings)

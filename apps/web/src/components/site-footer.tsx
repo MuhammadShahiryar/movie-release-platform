@@ -15,7 +15,7 @@ export function SiteFooter() {
         </div>
         <div className="footer-links">
           <Link href="/movies">Movies</Link>
-          <Link href="/tv">Television</Link>
+          <Link href="/tv">Series</Link>
           {showDevelopmentStatus ? (
             <Link href="/dev/sync">Data status</Link>
           ) : null}

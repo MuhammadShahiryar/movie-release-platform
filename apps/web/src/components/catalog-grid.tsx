@@ -6,7 +6,7 @@ export function CatalogGrid({ items }: { items: CatalogItem[] }) {
     return (
       <div className="empty-panel">
         <span>Nothing has landed here yet.</span>
-        <p>Try a broader search, or run the controlled TMDb sample importer.</p>
+        <p>Try a broader search or fewer filters.</p>
       </div>
     );
   }

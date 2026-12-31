@@ -1,21 +1,19 @@
 # Reel Atlas — Movie Release Platform
 
-**Implementation baseline:** 2026-10-11
+Reel Atlas is a personal, non-commercial release tracker for the cinemas I actually watch: Pakistani, Indian (by language), Korean, Turkish, American, British, European, Australian and Russian. It answers one question: when does the next film or season arrive?
 
-Reel Atlas is an international movie and television discovery platform. The current vertical slice imports TMDb metadata into its own PostgreSQL catalog, exposes read-only catalog APIs, and renders a database-backed Next.js frontend.
+It does not host or stream media. Metadata comes from TMDb, and streaming availability comes from JustWatch through TMDb.
 
-The application does not host or stream media. Watch-provider availability is regional information supplied by JustWatch through TMDb.
+## What works
 
-## Current implementation
+- Catalog import limited to the chosen cinemas, defined in `packages/shared/src/catalog-scope.ts`.
+- Daily refresh of everything whose date can still move; finished titles are rechecked monthly.
+- A history of every season and release date that is added, set, moved or removed.
+- Upcoming calendar for movies and individual seasons, plus titles still waiting for a date.
+- A taste picker (cinemas, languages, genres) stored in the visitor's browser, with no account.
+- Browse and search by cinema, language, genre and year, with vote-weighted rating order.
 
-- Global, adult-inclusive TMDb movie and TV discovery as approved for this development phase.
-- Transactional, idempotent ingestion with payload history, provenance, ratings, regional releases, watch offers, and outbox events.
-- Published catalog stats, listing, filtering, sorting, pagination, and detail APIs.
-- Home, movies, TV, search, title detail, credits, and development sync-status pages.
-- PostgreSQL 16, Redis 7, and Mailpit local services through Docker Compose.
-- Verified 50-title sample: 25 movies, 25 series, and 453 season summaries.
-
-Historical backfill, continuous queue orchestration, detailed episodes, authentication/admin workflows, watchlists, notifications, and production operations remain future phases.
+Not built yet: following titles, Telegram and email alerts, announcement tracking from news, and deployment. Accounts, admin roles, approval workflows and a full historical import are deliberately out of scope for now.
 
 ## Quick start
 
@@ -24,6 +22,7 @@ corepack pnpm install --frozen-lockfile
 docker compose up -d
 corepack pnpm db:migrate
 corepack pnpm db:seed
+corepack pnpm catalog:refresh   # first run imports about 5,000 titles
 corepack pnpm dev
 ```
 
@@ -32,6 +31,10 @@ The ignored root `.env` must contain `TMDB_BEARER_TOKEN` (preferred) or `TMDB_AP
 - Web: `http://localhost:3000`
 - API readiness: `http://localhost:4000/api/health/ready`
 - Development sync dashboard: `http://localhost:3000/dev/sync`
+
+## Keeping it up to date
+
+Run `corepack pnpm catalog:refresh` once a day. It is safe to repeat: titles checked within the last 20 hours are skipped. Set `TMDB_CONCURRENCY` (default 4, maximum 20) to change its speed.
 
 ## Verification
 
@@ -49,7 +52,7 @@ See [`IMPLEMENTATION_AND_TESTING_GUIDE.md`](./IMPLEMENTATION_AND_TESTING_GUIDE.m
 
 ## Planning documents
 
-The numbered documents remain forward-looking design references. When a plan conflicts with the audited current implementation, the implementation/testing guide and tracker describe current behavior; update the owning plan before extending that behavior.
+The numbered documents describe an earlier, larger product and are kept as reference. When a plan conflicts with the audited current implementation, the implementation/testing guide and tracker describe current behavior; update the owning plan before extending that behavior.
 
 1. `00_MASTER_IMPLEMENTATION_PLAN.md`
 2. `01_API_RESEARCH_AUDIT.md`

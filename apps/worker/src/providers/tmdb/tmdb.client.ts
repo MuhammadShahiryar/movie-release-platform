@@ -28,6 +28,16 @@ function wait(milliseconds: number) {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
+export class TmdbHttpError extends Error {
+  constructor(
+    path: string,
+    readonly status: number,
+  ) {
+    super(`TMDb ${path} returned HTTP ${status}`);
+    this.name = 'TmdbHttpError';
+  }
+}
+
 @Injectable()
 export class TmdbClient implements ProviderAdapter {
   readonly name = 'TMDB' as const;
@@ -63,6 +73,21 @@ export class TmdbClient implements ProviderAdapter {
       page: response.page,
       totalPages: response.total_pages,
       totalResults: response.total_results,
+    };
+  }
+
+  async discoverPage(
+    mediaKind: ProviderMediaKind,
+    parameters: Record<string, string>,
+    page: number,
+  ) {
+    const response = await this.request<TmdbDiscoverResponse>(
+      `/discover/${mediaKind}`,
+      { ...parameters, include_adult: 'false', page: String(page) },
+    );
+    return {
+      externalIds: response.results.map((candidate) => String(candidate.id)),
+      totalPages: response.total_pages,
     };
   }
 
@@ -141,7 +166,7 @@ export class TmdbClient implements ProviderAdapter {
         );
         continue;
       }
-      throw new Error(`TMDb ${path} returned HTTP ${response.status}`);
+      throw new TmdbHttpError(path, response.status);
     }
 
     throw new Error(`TMDb ${path} failed after retries`);

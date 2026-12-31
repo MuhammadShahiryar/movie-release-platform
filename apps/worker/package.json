@@ -11,6 +11,7 @@
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "ingest:tmdb": "WORKER_MODE=one-shot nest start",
     "ingest:sample": "WORKER_MODE=sample nest start",
+    "refresh": "WORKER_MODE=refresh nest start",
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",

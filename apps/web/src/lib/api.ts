@@ -12,6 +12,7 @@ export interface CatalogItem {
   posterPath: string | null;
   backdropPath: string | null;
   isAdult: boolean;
+  languageCode: string | null;
   productionStatus: string | null;
   runtimeMinutes: number | null;
   popularity: number | null;
@@ -26,8 +27,9 @@ export interface CatalogResponse {
   meta: {
     type: string;
     q?: string;
-    genre?: string;
-    country?: string;
+    genres: string[];
+    countries: string[];
+    languages: string[];
     year?: number;
     sort: string;
     order: string;
@@ -88,6 +90,33 @@ export interface CatalogDetail extends Omit<
     name: string;
     relationType: string;
   }>;
+}
+
+export interface ReleaseItem {
+  slug: string;
+  type: "MOVIE" | "SERIES";
+  title: string;
+  posterPath: string | null;
+  languageCode: string | null;
+  seasonNumber: number | null;
+  date: string | null;
+  genres: string[];
+  countries: string[];
+}
+
+export interface DateNewsItem extends Omit<ReleaseItem, "date"> {
+  kind: "ADDED" | "DATE_SET" | "DATE_CHANGED" | "DATE_REMOVED";
+  previousDate: string | null;
+  newDate: string | null;
+  detectedAt: string;
+}
+
+export interface FacetsResponse {
+  data: {
+    countries: Array<{ code: string; name: string; total: number }>;
+    languages: Array<{ code: string; name: string; total: number }>;
+    genres: Array<{ slug: string; name: string; total: number }>;
+  };
 }
 
 export interface SyncStatusResponse {
@@ -176,12 +205,34 @@ async function request<T>(path: string): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-export function getCatalog(parameters: Record<string, string | undefined>) {
+type QueryParameters = Record<string, string | undefined>;
+
+function queryString(parameters: QueryParameters) {
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(parameters)) {
     if (value) search.set(key, value);
   }
-  return request<CatalogResponse>(`/catalog?${search.toString()}`);
+  return search.toString();
+}
+
+export function getCatalog(parameters: QueryParameters) {
+  return request<CatalogResponse>(`/catalog?${queryString(parameters)}`);
+}
+
+export function getReleases(parameters: QueryParameters) {
+  return request<{ data: ReleaseItem[] }>(
+    `/catalog/releases?${queryString(parameters)}`,
+  );
+}
+
+export function getDateNews(parameters: QueryParameters) {
+  return request<{ data: DateNewsItem[] }>(
+    `/catalog/date-news?${queryString(parameters)}`,
+  );
+}
+
+export function getFacets() {
+  return request<FacetsResponse>("/catalog/facets");
 }
 
 export function getCatalogDetail(slug: string) {

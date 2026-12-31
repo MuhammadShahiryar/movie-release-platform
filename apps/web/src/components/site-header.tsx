@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Compass, Database, Menu, Search } from "lucide-react";
+import { Database, Heart, Menu, Search } from "lucide-react";
 
 export function SiteHeader() {
   const showDevelopmentStatus = process.env.NODE_ENV !== "production";
@@ -14,8 +14,9 @@ export function SiteHeader() {
           </span>
         </Link>
         <nav className="main-nav" aria-label="Main navigation">
+          <Link href="/upcoming">Upcoming</Link>
           <Link href="/movies">Movies</Link>
-          <Link href="/tv">Television</Link>
+          <Link href="/tv">Series</Link>
           <Link href="/search">Search</Link>
           {showDevelopmentStatus ? (
             <Link href="/dev/sync">Sync status</Link>
@@ -26,8 +27,10 @@ export function SiteHeader() {
             <Menu size={18} /> <span>Menu</span>
           </summary>
           <nav aria-label="Mobile navigation">
+            <Link href="/upcoming">Upcoming</Link>
             <Link href="/movies">Movies</Link>
-            <Link href="/tv">Television</Link>
+            <Link href="/tv">Series</Link>
+            <Link href="/taste">My taste</Link>
             <Link href="/search">Search</Link>
             <Link href="/credits">Credits</Link>
             {showDevelopmentStatus ? (
@@ -43,8 +46,8 @@ export function SiteHeader() {
           >
             <Search size={18} />
           </Link>
-          <Link className="catalog-pill" href="/movies">
-            <Compass size={17} /> Catalog
+          <Link className="catalog-pill" href="/taste">
+            <Heart size={17} /> My taste
           </Link>
           {showDevelopmentStatus ? (
             <Link
