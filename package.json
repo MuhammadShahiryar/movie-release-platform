@@ -17,6 +17,7 @@
     "db:migrate": "pnpm --filter @movie-platform/db db:migrate",
     "db:seed": "pnpm --filter @movie-platform/db db:seed",
     "db:studio": "pnpm --filter @movie-platform/db db:studio",
+    "alerts:send": "pnpm --filter @movie-platform/worker... build && pnpm --filter @movie-platform/worker alerts",
     "catalog:refresh": "pnpm --filter @movie-platform/worker... build && pnpm --filter @movie-platform/worker refresh",
     "worker:ingest:tmdb": "pnpm --filter @movie-platform/worker ingest:tmdb",
     "worker:sample:tmdb": "pnpm --filter @movie-platform/worker ingest:sample"

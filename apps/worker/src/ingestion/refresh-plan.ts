@@ -17,6 +17,7 @@ export interface KnownTitle {
   fetchedAt: Date;
   productionStatus: string | null;
   firstKnownDate: string | null;
+  isFollowed: boolean;
 }
 
 const HOUR = 3_600_000;
@@ -123,7 +124,10 @@ export function buildDiscoverSlices(now: Date): DiscoverSlice[] {
   return slices;
 }
 
-/** Titles whose dates can still move are checked daily, finished ones monthly. */
+/**
+ * Followed titles and those whose dates can still move are checked daily,
+ * finished ones monthly.
+ */
 export function isDue(title: KnownTitle, now: Date) {
   const age = now.getTime() - title.fetchedAt.getTime();
   const isFinished =
@@ -134,5 +138,5 @@ export function isDue(title: KnownTitle, now: Date) {
           title.firstKnownDate < dateOffset(now, -60))
       : title.productionStatus === 'Ended' ||
         title.productionStatus === 'Canceled';
-  return age >= (isFinished ? 30 * DAY : 20 * HOUR);
+  return age >= (isFinished && !title.isFollowed ? 30 * DAY : 20 * HOUR);
 }

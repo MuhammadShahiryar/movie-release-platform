@@ -42,7 +42,7 @@ const apiEnvironmentSchema = commonSchema
 const workerEnvironmentSchema = commonSchema
   .extend({
     WORKER_MODE: z
-      .enum(["continuous", "one-shot", "sample", "refresh"])
+      .enum(["continuous", "one-shot", "sample", "refresh", "alerts"])
       .default("continuous"),
     TMDB_CONCURRENCY: z.coerce.number().int().positive().max(20).default(4),
     TMDB_SAMPLE_MOVIES: z.coerce.number().int().min(0).max(100).default(25),
@@ -53,8 +53,26 @@ const workerEnvironmentSchema = commonSchema
       .regex(/^[1-9]\d*$/)
       .optional(),
     INGESTION_IDEMPOTENCY_KEY: z.string().trim().min(1).max(200).optional(),
+    WEB_ORIGIN: z.url().default("http://localhost:3000"),
+    // The defaults deliver to the local Mailpit inbox, never to a real address.
+    SMTP_HOST: z.string().min(1).default("localhost"),
+    SMTP_PORT: z.coerce.number().int().positive().max(65_535).default(1025),
+    SMTP_USER: z.string().optional(),
+    SMTP_PASS: z.string().optional(),
+    EMAIL_FROM: z.email().default("no-reply@example.com"),
+    ALERT_EMAIL_TO: z.email().default("me@example.com"),
   })
   .superRefine((environment, context) => {
+    if (
+      !["localhost", "127.0.0.1"].includes(environment.SMTP_HOST) &&
+      environment.ALERT_EMAIL_TO.endsWith("@example.com")
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["ALERT_EMAIL_TO"],
+        message: "is required when SMTP_HOST is a real mail server",
+      });
+    }
     if (environment.WORKER_MODE !== "one-shot") return;
     for (const field of [
       "INGEST_TMDB_MEDIA_KIND",

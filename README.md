@@ -12,8 +12,9 @@ It does not host or stream media. Metadata comes from TMDb, and streaming availa
 - Upcoming calendar for movies and individual seasons, plus titles still waiting for a date.
 - A taste picker (cinemas, languages, genres) stored in the visitor's browser, with no account.
 - Browse and search by cinema, language, genre and year, with vote-weighted rating order.
+- Following titles, with an email when a date is announced, moves, disappears or arrives.
 
-Not built yet: following titles, Telegram and email alerts, announcement tracking from news, and deployment. Accounts, admin roles, approval workflows and a full historical import are deliberately out of scope for now.
+Not built yet: Telegram alerts, announcement tracking from news, and deployment. Accounts, admin roles, approval workflows and a full historical import are deliberately out of scope for now.
 
 ## Quick start
 
@@ -35,6 +36,12 @@ The ignored root `.env` must contain `TMDB_BEARER_TOKEN` (preferred) or `TMDB_AP
 ## Keeping it up to date
 
 Run `corepack pnpm catalog:refresh` once a day. It is safe to repeat: titles checked within the last 20 hours are skipped. Set `TMDB_CONCURRENCY` (default 4, maximum 20) to change its speed.
+
+## Alerts
+
+`catalog:refresh` ends by emailing one summary of everything new about followed titles. `corepack pnpm alerts:send` sends it without refreshing. By default the email lands in the local Mailpit inbox at `http://localhost:8025`; set the `SMTP_*`, `EMAIL_FROM` and `ALERT_EMAIL_TO` variables in `.env` for real delivery.
+
+Following is for one person and has no sign-in, so the API disables it when `NODE_ENV=production`.
 
 ## Verification
 

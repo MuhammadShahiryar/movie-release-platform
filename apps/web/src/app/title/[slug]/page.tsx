@@ -8,8 +8,10 @@ import {
   ApiRequestError,
   type CatalogDetail,
   getCatalogDetail,
+  getFollowState,
   imageUrl,
 } from "@/lib/api";
+import { FollowButton } from "@/components/follow-button";
 import { displayDate } from "@/lib/dates";
 
 const offerColumns = [
@@ -51,7 +53,10 @@ async function getTitleOrNotFound(slug: string) {
 }
 
 async function TitleDetail({ slug }: { slug: string }) {
-  const response = await getTitleOrNotFound(slug);
+  const [response, follow] = await Promise.all([
+    getTitleOrNotFound(slug),
+    getFollowState(slug),
+  ]);
   const title = response.data;
   const poster = imageUrl(title.posterPath, "w780");
   const backdrop = imageUrl(title.backdropPath, "original");
@@ -121,6 +126,13 @@ async function TitleDetail({ slug }: { slug: string }) {
               {title.overview ||
                 "No overview is currently available from the source."}
             </p>
+            {follow ? (
+              <FollowButton
+                slug={slug}
+                title={title.title}
+                following={follow.data.following}
+              />
+            ) : null}
             {title.sources[0]?.sourceUrl ? (
               <a
                 className="source-link"

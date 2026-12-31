@@ -7,6 +7,7 @@ const title = (overrides: Partial<KnownTitle>): KnownTitle => ({
   fetchedAt: new Date('2026-12-31T06:00:00Z'),
   productionStatus: 'Returning Series',
   firstKnownDate: '2024-11-07',
+  isFollowed: false,
   ...overrides,
 });
 
@@ -38,6 +39,9 @@ describe('refresh plan', () => {
       isDue(title({ fetchedAt: new Date('2027-01-01T01:00:00Z') }), now),
     ).toBe(false);
     expect(isDue(title({ productionStatus: 'Ended' }), now)).toBe(false);
+    expect(
+      isDue(title({ productionStatus: 'Ended', isFollowed: true }), now),
+    ).toBe(true);
     expect(
       isDue(
         title({

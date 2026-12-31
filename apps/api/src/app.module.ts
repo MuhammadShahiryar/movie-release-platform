@@ -7,6 +7,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { CatalogModule } from './catalog/catalog.module';
 import { DatabaseModule } from './database/database.module';
+import { FollowsModule } from './follows/follows.module';
 import { SyncModule } from './sync/sync.module';
 
 @Module({
@@ -25,6 +26,7 @@ import { SyncModule } from './sync/sync.module';
     ]),
     DatabaseModule,
     CatalogModule,
+    FollowsModule,
     SyncModule,
   ],
   controllers: [AppController],

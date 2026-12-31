@@ -17,6 +17,7 @@ export function SiteHeader() {
           <Link href="/upcoming">Upcoming</Link>
           <Link href="/movies">Movies</Link>
           <Link href="/tv">Series</Link>
+          <Link href="/following">Following</Link>
           <Link href="/search">Search</Link>
           {showDevelopmentStatus ? (
             <Link href="/dev/sync">Sync status</Link>
@@ -31,6 +32,7 @@ export function SiteHeader() {
             <Link href="/movies">Movies</Link>
             <Link href="/tv">Series</Link>
             <Link href="/taste">My taste</Link>
+            <Link href="/following">Following</Link>
             <Link href="/search">Search</Link>
             <Link href="/credits">Credits</Link>
             {showDevelopmentStatus ? (

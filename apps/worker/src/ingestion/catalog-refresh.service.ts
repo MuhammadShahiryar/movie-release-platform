@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import {
   and,
   eq,
+  follows,
   ingestionJobs,
   isNull,
   lt,
@@ -136,14 +137,20 @@ export class CatalogRefreshService {
         deletedAt: sourceRecords.deletedAt,
         productionStatus: works.productionStatus,
         firstKnownDate: works.firstKnownDate,
+        followedAt: follows.createdAt,
       })
       .from(sourceRecords)
       .innerJoin(works, eq(works.id, sourceRecords.canonicalEntityId))
+      .leftJoin(follows, eq(follows.workId, works.id))
       .where(eq(sourceRecords.source, 'TMDB'));
     return new Map(
       rows.map((row) => [
         `${row.mediaKind}:${row.externalId}`,
-        { ...row, mediaKind: row.mediaKind as ProviderMediaKind },
+        {
+          ...row,
+          mediaKind: row.mediaKind as ProviderMediaKind,
+          isFollowed: row.followedAt !== null,
+        },
       ]),
     );
   }

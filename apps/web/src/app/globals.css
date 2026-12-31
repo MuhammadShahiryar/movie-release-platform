@@ -1217,6 +1217,67 @@ a.offer-card:hover {
   align-items: center;
   white-space: nowrap;
 }
+.follow-button {
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 0 20px;
+  border: 1px solid var(--coral);
+  border-radius: 999px;
+  background: var(--coral);
+  color: white;
+  font-weight: 700;
+  cursor: pointer;
+}
+.follow-button.is-following {
+  border-color: currentColor;
+  background: transparent;
+  color: inherit;
+}
+.follow-button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.follow-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+.follow-list li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.follow-poster {
+  position: relative;
+  flex: none;
+  width: 56px;
+  height: 84px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--sand);
+}
+.follow-poster img {
+  object-fit: cover;
+}
+.follow-copy {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.follow-copy a {
+  font-weight: 700;
+}
+.follow-copy span {
+  color: var(--muted);
+}
+
 .taste-banner {
   display: flex;
   align-items: center;

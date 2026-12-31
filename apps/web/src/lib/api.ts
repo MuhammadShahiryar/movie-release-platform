@@ -186,10 +186,11 @@ function apiBaseUrl() {
   return url.toString().replace(/\/$/, "");
 }
 
-async function request<T>(path: string): Promise<T> {
+async function request<T>(path: string, method = "GET"): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`${apiBaseUrl()}${path}`, {
+      method,
       cache: "no-store",
       headers: { accept: "application/json" },
       signal: AbortSignal.timeout(10_000),
@@ -228,6 +229,44 @@ export function getReleases(parameters: QueryParameters) {
 export function getDateNews(parameters: QueryParameters) {
   return request<{ data: DateNewsItem[] }>(
     `/catalog/date-news?${queryString(parameters)}`,
+  );
+}
+
+export interface FollowedTitle {
+  slug: string;
+  type: "MOVIE" | "SERIES";
+  title: string;
+  posterPath: string | null;
+  productionStatus: string | null;
+  nextSeasonNumber: number | null;
+  nextDate: string | null;
+  undatedSeasonNumber: number | null;
+}
+
+/** Null when this deployment does not offer following. */
+async function followRequest<T>(path: string): Promise<T | null> {
+  try {
+    return await request<T>(path);
+  } catch (error) {
+    if (error instanceof ApiRequestError && error.status === 404) return null;
+    throw error;
+  }
+}
+
+export function getFollows() {
+  return followRequest<{ data: FollowedTitle[] }>("/follows");
+}
+
+export function getFollowState(slug: string) {
+  return followRequest<{ data: { following: boolean } }>(
+    `/follows/${encodeURIComponent(slug)}`,
+  );
+}
+
+export function setFollowing(slug: string, following: boolean) {
+  return request(
+    `/follows/${encodeURIComponent(slug)}`,
+    following ? "PUT" : "DELETE",
   );
 }
 

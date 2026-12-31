@@ -745,6 +745,27 @@ export const dateChanges = pgTable(
   ],
 );
 
+/** Titles the owner wants alerts for. */
+export const follows = pgTable("follows", {
+  workId: uuid("work_id")
+    .primaryKey()
+    .references(() => works.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
+/** What has already been delivered, so an alert is never repeated. */
+export const sentAlerts = pgTable(
+  "sent_alerts",
+  {
+    channel: text("channel").notNull(),
+    alertKey: text("alert_key").notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.channel, table.alertKey] })],
+);
+
 export const sourceRatings = pgTable(
   "source_ratings",
   {
